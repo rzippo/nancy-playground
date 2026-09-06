@@ -153,29 +153,6 @@ grammar Mppg;
         "gcd",
         "lcm"
     };
-    // Plot option names, grouped by the kind of value each takes.
-    // They are contextual keywords: recognized as options only inside a plot argument list, and lexed
-    // as IDENTIFIER everywhere else, so they stay available as variable names.
-    private static readonly HashSet<string> StringPlotOptionNames = new()
-    {
-        "main",
-        "title",
-        "xlab",
-        "ylab",
-        "out"
-    };
-    private static readonly HashSet<string> IntervalPlotOptionNames = new()
-    {
-        "xlim",
-        "ylim"
-    };
-    private static readonly HashSet<string> YesNoPlotOptionNames = new()
-    {
-        "grid",
-        "bg",
-        "gui"
-    };
-
     public IReadOnlyDictionary<string, VariableType> VariableTypes => _variableTypes;
 
     public void SetVariableType(string name, VariableType type)
@@ -201,11 +178,16 @@ grammar Mppg;
     private bool IsKnownVariable(string name) =>
         _variableTypes.ContainsKey(name);
 
-    private bool IsPlotStringOption(string name) => StringPlotOptionNames.Contains(name);
+    // The option names live in PlotOptions, one list serving the alternatives below and the message
+    // written for an option given a value of a kind it does not take.
+    private bool IsPlotStringOption(string name) =>
+        Unipi.Nancy.Playground.MppgParser.PlotOptions.IsStringOption(name);
 
-    private bool IsPlotIntervalOption(string name) => IntervalPlotOptionNames.Contains(name);
+    private bool IsPlotIntervalOption(string name) =>
+        Unipi.Nancy.Playground.MppgParser.PlotOptions.IsIntervalOption(name);
 
-    private bool IsPlotYesNoOption(string name) => YesNoPlotOptionNames.Contains(name);
+    private bool IsPlotYesNoOption(string name) =>
+        Unipi.Nancy.Playground.MppgParser.PlotOptions.IsYesNoOption(name);
 
     // A word keyword is gated in the lexer (see @lexer::members), since it must be told apart from a
     // variable name before the parser ever sees it.
