@@ -360,6 +360,36 @@ public class CodeConversion
         Assert.Contains("plotTmpPath", fullCode);
     }
 
+    /// <summary>
+    /// The <c>styles</c> option maps onto the two properties of Nancy's own <c>PlotSettings</c>, so a converted program cycles what its source asked for.
+    /// </summary>
+    /// <remarks>
+    /// The enum is named in full, <c>Unipi.Nancy.Plots</c> not being among the namespaces a converted program imports.
+    /// </remarks>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlotConversionEmitsTheStylesOption(bool useNancyExpressions)
+    {
+        var code = Program.ToNancyCode(
+            """
+            f := affine(1, 0)
+            plot(f, styles = "no", gui = "no")
+            plotTikz(f, styles = "dotted,solid")
+            plot(f, styles = "yes", gui = "no")
+            """,
+            useNancyExpressions);
+
+        var fullCode = string.Join(Environment.NewLine, code);
+
+        Assert.Contains("UseLineStyles = false", fullCode);
+        Assert.Contains(
+            "LineStyles = [Unipi.Nancy.Plots.PlotLineStyle.Dotted, Unipi.Nancy.Plots.PlotLineStyle.Solid]",
+            fullCode);
+        // "yes" is the default of both backends, so it emits nothing rather than restating it
+        Assert.Equal(1, fullCode.Split("UseLineStyles").Length - 1);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
