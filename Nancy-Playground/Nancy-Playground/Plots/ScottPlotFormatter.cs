@@ -57,6 +57,8 @@ public class ScottPlotFormatter : IPlotFormatter
                 YLimit = plotOutput.YLimit.HasValue ?
                     new Interval(plotOutput.YLimit.Value.Left, plotOutput.YLimit.Value.Right, true, true) :
                     null,
+                UseLineStyles = plotOutput.Settings.UseLineStyles,
+                LineStyles = plotOutput.Settings.LineStyles,
             };
 
             var plotRenderer = new ScottNancyPlotRenderer() { PlotSettings = plotSettings };

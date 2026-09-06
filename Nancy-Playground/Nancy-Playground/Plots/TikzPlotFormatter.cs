@@ -49,6 +49,8 @@ public class TikzPlotFormatter
             YLimit = plotOutput.YLimit.HasValue ?
                 new Interval(plotOutput.YLimit.Value.Left, plotOutput.YLimit.Value.Right, true, true) :
                 null,
+            UseLineStyles = plotOutput.Settings.UseLineStyles,
+            LineStyles = plotOutput.Settings.LineStyles,
         };
         // Nancy.Plots.Tikz has its own defaults for these, hence they are set only if the user asked for them
         if (!plotOutput.Title.IsNullOrWhiteSpace())

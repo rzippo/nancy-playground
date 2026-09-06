@@ -51,4 +51,14 @@ public record PlotSettings
     /// If true, the GUI used depends on the plot rendering used.
     /// </summary>
     public bool? ShowInGui { get; init; } = null;
+
+    /// <summary>
+    /// If false, every curve is drawn solid, instead of cycling a line style alongside the colour.
+    /// </summary>
+    public bool UseLineStyles { get; init; } = true;
+
+    /// <summary>
+    /// The line styles to cycle, or null to keep the default cycle of the backend.
+    /// </summary>
+    public IReadOnlyList<Nancy.Plots.PlotLineStyle>? LineStyles { get; init; } = null;
 }

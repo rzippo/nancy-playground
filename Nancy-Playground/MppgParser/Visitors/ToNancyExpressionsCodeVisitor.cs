@@ -343,6 +343,17 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
                     break;
                 }
 
+                case "styles":
+                {
+                    if (!PlotLineStyles.TryParse(argString, out var choice))
+                        throw new InvalidOperationException(PlotLineStyles.Rejects(argString));
+                    if (!choice.UseLineStyles)
+                        argsDict["UseLineStyles"] = "false";
+                    if (choice.Cycle is { } cycle)
+                        argsDict["LineStyles"] = CodeGeneration.NancyCodeTreeBuilder.LineStylesCode(cycle);
+                    break;
+                }
+
                 case "grid":
                 {
                     // option not implemented in Nancy.Plots

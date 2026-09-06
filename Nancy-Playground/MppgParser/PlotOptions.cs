@@ -32,6 +32,8 @@ public static class PlotOptions
             ["xlab"] = ValueKind.String,
             ["ylab"] = ValueKind.String,
             ["out"] = ValueKind.String,
+            // a string rather than a yes/no option: it takes a cycle of style names as well as the two words
+            ["styles"] = ValueKind.String,
             ["xlim"] = ValueKind.Interval,
             ["ylim"] = ValueKind.Interval,
             ["grid"] = ValueKind.YesNo,

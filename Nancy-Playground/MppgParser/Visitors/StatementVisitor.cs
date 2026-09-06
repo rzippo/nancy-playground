@@ -282,7 +282,19 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
                     };
                     break;
                 }
-                
+
+                case "styles":
+                {
+                    if (!PlotLineStyles.TryParse(argString, out var choice))
+                        throw new InvalidOperationException(PlotLineStyles.Rejects(argString));
+                    settings = settings with
+                    {
+                        UseLineStyles = choice.UseLineStyles,
+                        LineStyles = choice.Cycle
+                    };
+                    break;
+                }
+
                 default:
                     // do nothing
                     break;

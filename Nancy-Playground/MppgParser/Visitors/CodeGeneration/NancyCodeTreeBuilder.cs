@@ -382,6 +382,17 @@ internal static class NancyCodeTreeBuilder
                     outPath = PlotOutPath.Resolve(argString, outputKind);
                     break;
 
+                case "styles":
+                {
+                    if (!PlotLineStyles.TryParse(argString, out var choice))
+                        throw new InvalidOperationException(PlotLineStyles.Rejects(argString));
+                    if (!choice.UseLineStyles)
+                        SetProperty("UseLineStyles", ParseExpression("false"));
+                    if (choice.Cycle is { } cycle)
+                        SetProperty("LineStyles", ParseExpression(LineStylesCode(cycle)));
+                    break;
+                }
+
                 // grid, bg: not implemented in Nancy.Plots; gui: not meaningful in convert
                 default:
                     break;
@@ -390,6 +401,15 @@ internal static class NancyCodeTreeBuilder
 
         return (functionsToPlot, settings, outPath);
     }
+
+    /// <summary>
+    /// The C# for a line-style cycle, as the collection expression <c>PlotSettings.LineStyles</c> takes.
+    /// </summary>
+    /// <remarks>
+    /// The enum is named in full: it lives in <c>Unipi.Nancy.Plots</c>, which a converted program does not import, only the backend namespace under it.
+    /// </remarks>
+    internal static string LineStylesCode(IReadOnlyList<Unipi.Nancy.Plots.PlotLineStyle> cycle) =>
+        "[" + string.Join(", ", cycle.Select(style => $"Unipi.Nancy.Plots.PlotLineStyle.{style}")) + "]";
 
     private static ExpressionSyntax IntervalCode(
         Unipi.MppgParser.Grammar.MppgParser.PlotOptionContext plotArgContext,
