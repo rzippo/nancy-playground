@@ -852,7 +852,10 @@ stringExpression
     | stringLiteral
     | stringVariable
     | numberLiteral;
-stringLiteral: STRING_LITERAL;
+// The yes/no alternative above spells its two values as literals, so ANTLR mints an implicit token for
+// each and they never reach STRING_LITERAL. They are strings everywhere else, so they are named here:
+// without this, out="yes" and title="no" fail to parse.
+stringLiteral: STRING_LITERAL | '"no"' | '"yes"';
 stringVariable: {IsKnownVariable(CurrentToken.Text)}? IDENTIFIER;
 
 // A bound takes the full scalar expression grammar, not just a literal, as every numeric position does.
