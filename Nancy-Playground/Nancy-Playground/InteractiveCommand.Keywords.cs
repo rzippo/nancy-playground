@@ -108,6 +108,7 @@ public partial class InteractiveCommand
                 "grid",
                 "bg",
                 "gui",
+                "styles",
             ]
         },
         new ContextualKeywords

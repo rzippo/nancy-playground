@@ -813,6 +813,7 @@ Supported args:
 - `grid="no"`: disable grid. (Not implemented)
 - `bg="no"`: white background instead of grey. (Not implemented)
 - `gui="no"`: custom flag to skip showing the plot in a GUI window. Default: "yes".
+- `styles="no"`: draw every curve solid, instead of cycling a line style alongside the colour. Default: "yes". An explicit cycle can be named instead, as `styles="solid,dashed,dotted"`.
 """,
                         Examples = """
 plot(f1)
@@ -821,7 +822,7 @@ plot(service2, service1, xlim=[-0.3, 15], ylim=[-0.3, 15])
 plot(f1, main="f1 for J=" +J +"Jitter", xlim=[-0.5, 5], xlab="time", ylab="packets", out="image.png")
 plot(xlim=[-0.3, 15], ylim=[-0.3, 15], service2, service1)
 """,
-                        Tags = ["plots", "plot", "graph", "visualization", "xlim", "ylim", "xlab", "ylab", "gui", "out"]
+                        Tags = ["plots", "plot", "graph", "visualization", "xlim", "ylim", "xlab", "ylab", "gui", "out", "styles"]
                     },
 
                     new HelpItem
@@ -841,6 +842,7 @@ The arguments are the same as `plot`, with these differences:
 - `xlab`, `ylab`: labels for the axes. (Nancy.Plots.Tikz always uses "time" and "data")
 - `out="file.tikz"`: save the TikZ code to file. The .tikz extension is enforced, so it can be omitted, while .tex is also accepted.
 - `gui="no"`: no effect, as no GUI is used.
+- `styles`: as in `plot`, and honoured the same way.
 """,
                         Examples = """
 plotTikz(f1)

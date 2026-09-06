@@ -350,11 +350,15 @@ Valid `args` are the following.
 | `grid ="no"` | Remove grid from plot. | ❌ |
 | `bg ="no"` | Use white background instead of default grey. | ❌ |
 | `gui ="no"` | Custom option, skips showing the plot in a GUI window. Default: `"yes"`. | ✅ |
+| `styles ="no"` | Custom option, draws every curve solid instead of cycling a line style alongside the colour. Default: `"yes"`. A cycle can be named instead. | ✅ |
 
 Notes:
 - functions must be variables, they cannot be expressions (e.g., sum of two functions);
 - args can be numbers, intervals, string, or string with sum
 of numbers, variables and strings for labels
+- the `styles` option takes `"yes"`, `"no"`, or a comma-separated cycle of `solid`, `dashed`, `dotted`, `dashdotted`, `denselydashed` and `denselydotted`, matched without regard to case.
+  `"no"` is `PlotSettings.UseLineStyles = false`, and a named cycle is `PlotSettings.LineStyles`; both carry through `convert`, unlike `grid` and `bg`, which parse and do nothing.
+  The default cycle is solid, dashed, dotted, densely dashed, which keeps curves apart in black-and-white print; naming a cycle shorter than the number of curves repeats it.
 - the bounds of the `xlim` and `ylim` intervals take a scalar expression, e.g. `xlim=[v, 10]` or `xlim=[1+1, 10]`: an integer, a decimal, an infinity, a fraction of two of these, a variable (optionally signed), or a compound expression of these.
   RTaW takes a bare or signed variable there, including one carrying a fraction, but not a fraction literal (`xlim=[1/3, 10]`) or a compound expression (`xlim=[1+1, 10]`); `nancy-playground` accepts all of these, a superset of RTaW rather than a divergence from it.
 - *not documented*: args and function names can appear in any order
@@ -385,6 +389,7 @@ The `args` are the same as `plot`, with these differences.
 | `xlab`, `ylab` | Labels for the axes. Nancy.Plots.Tikz always uses _time_ and _data_. | ❌ |
 | `out` | Name of the file to save the TikZ code to. The `.tikz` extension is enforced, so it can be omitted, while `.tex` is also accepted. | ✅ |
 | `gui ="no"` | No effect, as no GUI is used. | ❌ |
+| `styles ="no"` | As in `plot`: every curve solid, or a named cycle. | ✅ |
 
 ### Examples
 - `plotTikz(f1)`
