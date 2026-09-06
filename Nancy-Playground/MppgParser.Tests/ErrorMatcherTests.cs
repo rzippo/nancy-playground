@@ -84,6 +84,15 @@ public class ErrorMatcherTests
         "assert(1, 2)",
         "f := bucket(2, 5)\nplot(f, nosuch=\"x\")",
         "plot(nosuch)",
+        // an option of a plot given a value of a kind it does not take
+        "f := bucket(2, 5)\nplot(f, gui=false)",
+        "f := bucket(2, 5)\nplot(f, gui=\"No\")",
+        "f := bucket(2, 5)\nplot(f, grid=\"sometimes\")",
+        "f := bucket(2, 5)\nplot(f, bg=\"white\")",
+        "f := bucket(2, 5)\nplot(f, xlim=10)",
+        "f := bucket(2, 5)\nplot(f, ylim=\"tall\")",
+        "f := bucket(2, 5)\nplot(f, title=[0, 10])",
+        "f := bucket(2, 5)\nplotTikz(f, xlim=10)",
         "#!syntax version 9.9",
         "#!syntax version 0.9",
         "#!syntax version banana"

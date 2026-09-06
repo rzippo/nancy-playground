@@ -187,6 +187,43 @@ public class SyntaxErrorMessagesTests
         Assert.Equal(expected, error.Message);
     }
 
+    /// <summary>
+    /// An option of a plot given a value of the wrong kind is told what its own option takes, rather than that the option does not exist.
+    /// </summary>
+    /// <remarks>
+    /// Each alternative of <c>plotOption</c> is gated on the option name, so a value that does not fit the alternative the name selected fails at the name, which reads as the name being unknown when it is not.
+    /// </remarks>
+    [Theory]
+    // a yes/no option, whose two values are the whole of what it takes
+    [InlineData("f := bucket(2, 5)\nplot(f, gui=false)", "'gui' takes \"yes\" or \"no\"")]
+    [InlineData("f := bucket(2, 5)\nplot(f, gui=\"No\")", "'gui' takes \"yes\" or \"no\"")]
+    [InlineData("f := bucket(2, 5)\nplot(f, grid=\"sometimes\")", "'grid' takes \"yes\" or \"no\"")]
+    [InlineData("f := bucket(2, 5)\nplot(f, bg=\"white\")", "'bg' takes \"yes\" or \"no\"")]
+    // an interval option given a single bound
+    [InlineData("f := bucket(2, 5)\nplot(f, xlim=10)", "'xlim' takes an interval")]
+    [InlineData("f := bucket(2, 5)\nplot(f, ylim=\"tall\")", "'ylim' takes an interval")]
+    // a string option given an interval
+    [InlineData("f := bucket(2, 5)\nplot(f, title=[0, 10])", "'title' takes a string")]
+    // the same, on the other plot command, which shares the argument list
+    [InlineData("f := bucket(2, 5)\nplotTikz(f, xlim=10)", "'xlim' takes an interval")]
+    public void PlotOptionGivenTheWrongKindOfValueIsToldWhatItTakes(string programText, string expected)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
+    }
+
+    /// <summary>
+    /// The interval one carries how an interval is written, the two bounds being what the reader has to supply.
+    /// </summary>
+    [Fact]
+    public void PlotIntervalOptionHintsHowAnIntervalIsWritten()
+    {
+        var error = FirstError("f := bucket(2, 5)\nplot(f, xlim=10)");
+
+        Assert.Equal("An interval is written between square brackets, as 'xlim=[0, 10]'.", error.Hint);
+    }
+
     [Theory]
     // a constructor, and a function operation, closed too early or carried on too long
     [InlineData("f := bucket(2)", "'bucket' takes 2 arguments")]
