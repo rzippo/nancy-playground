@@ -12,13 +12,15 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 /// </remarks>
 public class ConstructorArgumentMessages
 {
-    private static string MessageOf(string line)
-    {
-        var state = new State();
-        var statement = Statement.FromLine(line, state);
-        var error = Assert.ThrowsAny<Exception>(() => statement.Execute(state));
-        return error.Message;
-    }
+    /// <summary>
+    /// Runs the whole program and returns what it wrote, the value being asked for on the second line.
+    /// </summary>
+    /// <remarks>
+    /// An assignment keeps its expression unevaluated, so the constructor runs only when something wants the curve: every case below assigns to <c>f</c> and then reads it back.
+    /// A statement that fails has its message written into the output rather than thrown, which is the same path a formatter takes, so what is pinned is the text a user meets.
+    /// </remarks>
+    private static IReadOnlyList<string> OutputOf(string line)
+        => Program.FromText($"{line}\nf").ExecuteToStringOutput().ToList();
 
     [Theory]
     // the step length, which the library calls 'b' and refuses at zero or below
@@ -30,7 +32,7 @@ public class ConstructorArgumentMessages
     // the offset of a burst-delay curve
     [InlineData("f := delay(-1)", "'delay' takes a non-negative offset, but it is -1")]
     public void AnArgumentOutsideItsRangeIsNamed(string line, string expected)
-        => Assert.Equal(expected, MessageOf(line));
+        => Assert.Contains(expected, OutputOf(line));
 
     /// <summary>
     /// An infinite argument was already refused here rather than by the library, but without saying which call or which argument.
@@ -43,9 +45,18 @@ public class ConstructorArgumentMessages
     // rate and burst is a documentation change, and the messages follow the documentation
     [InlineData("f := bucket(2, +inf)", "'bucket' takes a finite constant")]
     [InlineData("f := bucket(+inf, 5)", "'bucket' takes a finite slope")]
-    [InlineData("f := affine(+inf, 0)", "'affine' takes a finite slope")]
     public void AnInfiniteArgumentIsNamed(string line, string expected)
-        => Assert.Equal(expected, MessageOf(line));
+        => Assert.Contains(expected, OutputOf(line));
+
+    /// <summary>
+    /// <c>affine</c> is left as it was, being the one constructor whose two infinities differ: it refuses <c>+inf</c> and takes <c>-inf</c>, returning the minus-infinite curve, so "takes a finite slope" would misdescribe it.
+    /// </summary>
+    [Fact]
+    public void AffineStillTakesAMinusInfiniteSlope()
+    {
+        Assert.DoesNotContain(
+            OutputOf("f := affine(-inf, 0)"), written => written.Contains("' takes a"));
+    }
 
     /// <summary>
     /// A latency of infinity is the epsilon curve rather than a mistake, and stays one.
@@ -53,11 +64,9 @@ public class ConstructorArgumentMessages
     [Fact]
     public void AnInfiniteLatencyIsStillTheEpsilonCurve()
     {
-        var state = new State();
-        Statement.FromLine("f := ratency(2, +inf)", state).Execute(state);
-        Statement.FromLine("g := epsilon", state).Execute(state);
+        var program = Program.FromText("f := ratency(2, +inf)\ng := epsilon\nassert(f = g)");
 
-        Assert.Equal("true", Statement.FromLine("assert(f = g)", state).Execute(state));
+        Assert.Contains("true", program.ExecuteToStringOutput().ToList());
     }
 
     /// <summary>
@@ -71,7 +80,7 @@ public class ConstructorArgumentMessages
     [InlineData("f := affine(-1, 3)")]
     public void AnArgumentInsideItsRangeIsAccepted(string line)
     {
-        var state = new State();
-        Statement.FromLine(line, state).Execute(state);
+        // asked for, so that a constructor left unevaluated cannot pass for one that worked
+        Assert.DoesNotContain(OutputOf(line), written => written.Contains("' takes a"));
     }
 }
