@@ -29,6 +29,11 @@ public class ErrorMatcherTests
         "star := 3",
         "inv := 3",
         "#!syntax version 1.3\nfloor := 3",
+        // a property assertion: a word that is not a property, and the form itself under a version without it
+        "assert(bucket(2,5) is subbadditive)",
+        "assert(bucket(2,5) is not subbadditive)",
+        "#!syntax version 1.3\nassert(bucket(2,5) is subadditive)",
+        "#!syntax version 1.3\nassert(bucket(2,5) is not concave)",
         // an operation of a version later than the one declared, which reads as a name
         "#!syntax version 1.0\na := 1\nprintExpression(a)",
         "#!syntax version 1.2\nx := abs(2)",

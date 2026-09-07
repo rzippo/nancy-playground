@@ -133,6 +133,12 @@ public class SyntaxErrorMessagesTests
     [InlineData("x := 1\ny := x + zero")]
     // the plot options are contextual keywords, so they are names as well
     [InlineData("f := bucket(2, 5)\nout := f")]
+    // 'is', 'not' and the property names are contextual too, so they stay names outside an assertion,
+    // under the version that has the property form as much as under one that does not
+    [InlineData("is := 3\nassert(is = 3)")]
+    [InlineData("not := 5\nassert(not = 5)")]
+    [InlineData("subadditive := 7\nassert(subadditive = 7)")]
+    [InlineData("#!syntax version 1.3\nis := 3\nassert(is = 3)")]
     public void KeywordInItsPlaceIsNoError(string programText)
     {
         Assert.Empty(Program.FromText(programText).Errors);
