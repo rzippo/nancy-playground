@@ -86,7 +86,6 @@ the autocomplete list of the interactive session, the manual behind `!help` and 
 The last is the one a reader consults before the other two, and the version table is what tells them which release they need.
 
 Scripts in the repository that used the new keyword as a variable name have to be given a `#!syntax version` declaring the version *before* it, which is both the fix and a demonstration that the gating works.
-`NC-files/` is reference material from the original tool and is left as it is.
 
 ## The testing suite
 

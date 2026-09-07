@@ -390,8 +390,8 @@ public class CurveParsing
     }
 
     // Before the operators existed, scripts spelled the floor of a curve as a composition with
-    // right-ext(stair(1, 1, 1)) and its ceiling as one with stair(0, 1, 1), as the .nc files of
-    // NC-files still do: the operators must compute the same curves.
+    // right-ext(stair(1, 1, 1)) and its ceiling as one with stair(0, 1, 1), as the .nc scripts
+    // written for the original tool still do: the operators must compute the same curves.
     public static IEnumerable<object[]> FloorCeilCompositionEquivalenceTestCases =>
         new List<(string mppg, string composition)>
         {
