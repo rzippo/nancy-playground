@@ -293,6 +293,45 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
+    /// A hyphenated operator written with spaces around its hyphen is named, where the parser read a subtraction of two names.
+    /// </summary>
+    /// <remarks>
+    /// Copying out of a PDF inserts spaces around punctuation, harmless everywhere in this syntax except here, <c>right-ext</c> being one token.
+    /// Taken from <c>probes/copied-from-pdf.mppg</c>, a real transcription, where it is the one injected space that breaks the script.
+    /// </remarks>
+    [Theory]
+    // the shape as the transcription carries it, where the parser stops several tokens later
+    [InlineData("g := right - ext ( stair (1 ,1 ,1))", "right-ext")]
+    [InlineData("f := bucket(2, 5)\ng := right - ext(f)", "right-ext")]
+    [InlineData("f := bucket(2, 5)\ng := left - ext(f)", "left-ext")]
+    // one space is enough to split it
+    [InlineData("f := bucket(2, 5)\ng := right -ext(f)", "right-ext")]
+    [InlineData("f := bucket(2, 5)\ng := right- ext(f)", "right-ext")]
+    // one side declared is still the operator, the other name being nothing the program has
+    [InlineData("right := 5\ng := right - ext(bucket(2,5))", "right-ext")]
+    public void AHyphenatedOperatorSplitBySpacesIsNamed(string programText, string operatorName)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal($"'{operatorName}' is written as one word, without spaces around the hyphen", error.Message);
+        Assert.Equal(
+            "Copying from a PDF often inserts them; the operators are 'left-ext' and 'right-ext'.",
+            error.Hint);
+    }
+
+    /// <summary>
+    /// Two declared names either side of a minus are a subtraction, and stay one.
+    /// </summary>
+    /// <remarks>
+    /// The names of the operator are ordinary names outside it, so the reading is only offered where the program does not have them.
+    /// </remarks>
+    [Fact]
+    public void ASubtractionOfTwoDeclaredNamesIsNoError()
+    {
+        Assert.Empty(Program.FromText("right := 5\next := 2\ng := right - ext").Errors);
+    }
+
+    /// <summary>
     /// The property form of <c>assert</c> under a version that does not have it is told so, where it read as a variable named 'is'.
     /// </summary>
     /// <remarks>
