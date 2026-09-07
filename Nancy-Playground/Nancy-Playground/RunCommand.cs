@@ -194,6 +194,7 @@ public class RunCommand : Command<RunCommand.Settings>
         };
 
         var totalComputationTime = TimeSpan.Zero;
+        var abandoned = false;
         while (!program.IsEndOfProgram)
         {
             var output = program.ExecuteNextStatement(formatter, immediateComputeValue);
@@ -201,12 +202,18 @@ public class RunCommand : Command<RunCommand.Settings>
                 totalComputationTime += expressionOutput.Time;
             if (settings.OnErrorMode == OnErrorMode.Stop &&
                 output is ErrorOutput)
+            {
+                abandoned = true;
                 break;
+            }
         }
 
         // use formatter?
         if(!settings.Deterministic)
             Console.WriteLine($"Total computation time: {totalComputationTime}");
-        return 0;
+
+        // the run was abandoned partway, which is what a syntax error under Stop already reports this way.
+        // Continue keeps its exit code at zero: it is the mode that carries on through failures, and the run does reach the end.
+        return abandoned ? 1 : 0;
     }
 }
