@@ -212,6 +212,34 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
+    /// <c>==</c> is named for what it is, rather than reported as an expression missing after the first sign.
+    /// </summary>
+    /// <remarks>
+    /// Every mainstream language spells equality that way, so it is a mistake made on purpose rather than by slipping, and it can be read as nothing else.
+    /// Naming it is not accepting it: the syntax still refuses the spelling, which is a separate decision, tracked as W1 in the backlog.
+    /// </remarks>
+    [Theory]
+    [InlineData("f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f == g)")]
+    [InlineData("assert(1 == 2)")]
+    [InlineData("x := 1\ny := 2\nassert(x == y)")]
+    public void DoubledEqualsIsNamed(string programText)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal("'==' is not an operator", error.Message);
+        Assert.Equal("Equality is written '=', and inequality '!='.", error.Hint);
+    }
+
+    /// <summary>
+    /// A single equals sign is the operator, so nothing is claimed about it.
+    /// </summary>
+    [Fact]
+    public void ASingleEqualsIsNoError()
+    {
+        Assert.Empty(Program.FromText("f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f = g)").Errors);
+    }
+
+    /// <summary>
     /// The property form of <c>assert</c> under a version that does not have it is told so, where it read as a variable named 'is'.
     /// </summary>
     /// <remarks>
