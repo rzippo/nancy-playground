@@ -22,7 +22,9 @@ internal sealed class UnknownVariableMatcher : IErrorMatcher<ParserError>
             // a word the version in force does not have is an operation the program cannot use, not a name it forgot to declare
             && error.KeywordOfALaterVersion is null
             // 'is' opening a property assertion the version does not have is that form, not a name
-            && error.PropertyAssertionOfALaterVersion is null;
+            && error.PropertyAssertionOfALaterVersion is null
+            // a name beside the hyphen of a split operator is that operator, not a name the program forgot
+            && error.SplitHyphenatedOperator is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

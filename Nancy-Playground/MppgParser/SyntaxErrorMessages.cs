@@ -21,6 +21,7 @@ internal static class SyntaxErrorMessages
         new KeywordUsedAsNameMatcher(),
         new KeywordOfALaterVersionMatcher(),
         new PropertyAssertionOfALaterVersionMatcher(),
+        new SplitHyphenatedOperatorMatcher(),
         new AssignmentOperatorMatcher(),
         new MissingTokenMatcher(),
         new WrongNumberOfArgumentsMatcher(),

@@ -499,6 +499,38 @@ internal sealed record ParserError(
     }
 
     /// <summary>
+    /// The hyphenated operator the line splits with spaces, with the token to point at, or null where it splits none.
+    /// </summary>
+    /// <remarks>
+    /// <c>left-ext</c> and <c>right-ext</c> are single tokens, and copying out of a PDF inserts spaces around punctuation, so a transcription writes <c>right - ext</c> and the parser reads a subtraction of two names.
+    /// It is read from the line rather than from the offending token, which lands several tokens later where the call that follows fails.
+    /// Both names are ordinary ones outside the operator, so the reading is offered only where the program does not declare them: two declared names either side of a minus are a subtraction and stay one.
+    /// A fact rather than a matcher's own reading, since one matcher says so and <see cref="ErrorMatchers.UnknownVariableMatcher"/> has to keep quiet about it.
+    /// </remarks>
+    public (IToken At, string Operator)? SplitHyphenatedOperator
+    {
+        get
+        {
+            if (LineTokens is not { Count: > 2 } tokens)
+                return null;
+
+            for (var i = 0; i + 2 < tokens.Count; i++)
+            {
+                var (side, hyphen, ext) = (tokens[i], tokens[i + 1], tokens[i + 2]);
+                if (side.Text is not ("left" or "right") || hyphen.Text != "-" || ext.Text != "ext")
+                    continue;
+
+                if (IsDeclared(side.Text) && IsDeclared(ext.Text))
+                    continue;
+
+                return (side, $"{side.Text}-ext");
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The version in force where the line writes the property form of <c>assert</c> and that version has no such form, or null where it is about something else.
     /// </summary>
     /// <remarks>
