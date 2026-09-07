@@ -24,5 +24,6 @@ internal sealed class UnknownVariableMatcher : IErrorMatcher<ParserError>
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)
-        => new($"'{error.Tokens.Offending!.Text}' is not a declared variable");
+        // the name is on the offending line, so the line before it is not part of the mistake
+        => new($"'{error.Tokens.Offending!.Text}' is not a declared variable", ShowPreviousLine: false);
 }

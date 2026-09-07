@@ -20,4 +20,14 @@ namespace Unipi.Nancy.Playground.MppgParser.ErrorMatchers;
 /// <param name="WrittenBy">
 /// The matcher that wrote it, filled in by the registry rather than by the matcher, and named by the verbose output.
 /// </param>
-internal sealed record RewrittenMessage(string Message, string? Hint = null, IToken? Position = null, string? WrittenBy = null);
+/// <param name="ShowPreviousLine">
+/// Whether the excerpt keeps the line before the offending one, for an error that starts its own line.
+/// True by default, since a message that says nothing about where the mistake began is better shown with the line that may hold it.
+/// A matcher sets it false where its wording names what is wrong on the offending line itself, so that the line before would read as part of the error rather than as context.
+/// </param>
+internal sealed record RewrittenMessage(
+    string Message,
+    string? Hint = null,
+    IToken? Position = null,
+    string? WrittenBy = null,
+    bool ShowPreviousLine = true);

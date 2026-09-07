@@ -51,8 +51,9 @@ internal static class SyntaxErrorPrinter
         var column = Math.Clamp(error.Column, 0, error.SourceLine.Length);
         var length = Math.Clamp(error.OffendingText?.Length ?? 1, 0, error.SourceLine.Length - column);
 
-        // The line before only helps when the error is at the start of its line, where it explains the newline that appears in ANTLR's "no viable alternative at input '...'" span.
-        if (error.PreviousLine is not null && error.Column == 0)
+        // The line before only helps when the error is at the start of its line, where what the message is about may have begun earlier.
+        // Whether it helps at all is the matcher's to say, through RewrittenMessage.ShowPreviousLine: a message naming a token on the offending line stands on its own, and the extra line then reads as an error spanning two, the message having named one line number.
+        if (error.PreviousLine is not null && error.Column == 0 && error.ShowPreviousLine)
             console.MarkupLine($"[gray]{indent}{EscapeMarkup(error.PreviousLine)}[/]");
 
         var before = EscapeMarkup(error.SourceLine[..column]);

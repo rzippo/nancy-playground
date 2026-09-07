@@ -22,6 +22,8 @@ internal sealed class KeywordOfALaterVersionMatcher : IErrorMatcher<ParserError>
         return new(
             $"'{keyword}' is not an operation of syntax version {error.Version}",
             $"'{keyword}' is an operation from version {introducedIn} on: to use it, declare '#!syntax version {introducedIn}', or later, before any other statement.",
-            Position: token);
+            Position: token,
+            // the keyword is on the offending line, and the hint says where to declare the version, so the line before adds nothing
+            ShowPreviousLine: false);
     }
 }

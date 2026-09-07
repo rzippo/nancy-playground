@@ -24,6 +24,9 @@ namespace Unipi.Nancy.Playground.MppgParser;
 /// <param name="RewrittenBy">
 /// What recognised the error and wrote <paramref name="Message"/>, or null where nothing did and the message is the one the error came with.
 /// </param>
+/// <param name="ShowPreviousLine">
+/// Whether <paramref name="PreviousLine"/> is worth showing, which the matcher that wrote <paramref name="Message"/> decides, and what nothing rewrote keeps.
+/// </param>
 public sealed record SyntaxErrorInfo(
     int Line,
     int Column,
@@ -38,7 +41,8 @@ public sealed record SyntaxErrorInfo(
     string? PreviousLine,
     string? Hint = null,
     string? AntlrMessage = null,
-    string? RewrittenBy = null
+    string? RewrittenBy = null,
+    bool ShowPreviousLine = true
 )
 {
     /// <summary>
@@ -107,7 +111,9 @@ public sealed record SyntaxErrorInfo(
             // what the matcher says, then what the error carries, then the brackets, which are a suggestion rather than a reading of the mistake
             Hint: rewritten?.Hint ?? error.DefaultHint ?? parser?.BracketHint,
             AntlrMessage: error.AntlrMessage,
-            RewrittenBy: rewritten?.WrittenBy
+            RewrittenBy: rewritten?.WrittenBy,
+            // the matcher decides, and what nothing rewrote keeps the line before, having no wording of its own to stand on
+            ShowPreviousLine: rewritten?.ShowPreviousLine ?? true
         )
         {
             Source = error
