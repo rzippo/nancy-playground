@@ -40,6 +40,11 @@ public class RationalParsing
         ( "-inf", Rational.MinusInfinity ),
         ( "+infinity", Rational.PlusInfinity ),
         ( "-infinity", Rational.MinusInfinity ),
+        // the spellings RTaW takes, which are the 1.0 baseline: lower case or a capital first letter
+        ( "+Inf", Rational.PlusInfinity ),
+        ( "-Inf", Rational.MinusInfinity ),
+        ( "+Infinity", Rational.PlusInfinity ),
+        ( "-Infinity", Rational.MinusInfinity ),
         ( "floor(7/2)", new Rational(3) ),
         ( "ceil(7/2)", new Rational(4) ),
         ( "floor(-7/2)", new Rational(-4) ),

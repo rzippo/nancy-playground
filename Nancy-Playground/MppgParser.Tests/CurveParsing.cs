@@ -389,6 +389,27 @@ public class CurveParsing
         Assert.Equal(expected, curve.ValueAt(time).Compute());
     }
 
+    /// <summary>
+    /// <c>Affine</c> is a second spelling RTaW takes, and so belongs to the 1.0 baseline, which is the syntax the original console defines.
+    /// </summary>
+    /// <remarks>
+    /// It is the odd one among its siblings there — <c>Bucket</c>, <c>Stair</c>, <c>Ratency</c> and <c>Delay</c> are ordinary names in RTaW — which is why it is worth pinning rather than generalising to every constructor.
+    /// Established by round 8 of the RTaW probes, where <c>Affine := 5</c> is refused there as it now is here.
+    /// </remarks>
+    [Theory]
+    [InlineData("Affine(2, 3)", "affine(2, 3)")]
+    [InlineData("Affine(0, 2)", "affine(0, 2)")]
+    [InlineData("Affine(-1, 3)", "affine(-1, 3)")]
+    public void AffineIsASecondSpellingOfAffine(string capitalised, string lower)
+    {
+        var state = new State();
+        Statement.FromLine($"a := {capitalised}", state).Execute(state);
+        Statement.FromLine($"b := {lower}", state).Execute(state);
+
+        var assertion = Statement.FromLine("assert(a = b)", state);
+        Assert.Equal("true", assertion.Execute(state));
+    }
+
     // Before the operators existed, scripts spelled the floor of a curve as a composition with
     // right-ext(stair(1, 1, 1)) and its ceiling as one with stair(0, 1, 1), as the .nc scripts
     // written for the original tool still do: the operators must compute the same curves.
