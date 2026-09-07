@@ -93,6 +93,28 @@ public class ReleaseErrorHandlingTests
 #endif
     }
 
+    /// <summary>
+    /// An execution error names the line it happened on, as a syntax error has always done.
+    /// </summary>
+    /// <remarks>
+    /// Without it the message floats free of the script: the statement echo above it is what ties the two together, and the echo is absent in two of the three output modes and under <c>--echo false</c>.
+    /// It matters more now that an abandoned run exits nonzero, since what fails in a long script has to be findable.
+    /// Release only, <c>ProgramContext.ExecuteNextStatement</c> rethrowing under <c>#if DEBUG</c> so no failure becomes an <c>ErrorOutput</c> at all.
+    /// </remarks>
+    [Fact]
+    public void AnExecutionErrorNamesItsLine()
+    {
+#if DEBUG
+        return;
+#else
+        using var script = TemporaryScript.Create(ExecutionErrorProgram);
+        var (_, output) = Run(script.Path, "Stop");
+
+        // the failing statement is the second of the three
+        Assert.Contains("Execution error, line 2:", output);
+#endif
+    }
+
     private static (int ExitCode, string Output) Run(string path, string onError)
     {
         var console = new TestConsole();
