@@ -240,6 +240,24 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
+    /// A constant written with the brackets of a call is told it takes none, rather than that the statement had ended.
+    /// </summary>
+    /// <remarks>
+    /// <c>zero</c> and <c>epsilon</c> are the two the syntax spells without brackets, and writing them with a pair is an ordinary habit from every other constructor.
+    /// The message it used to get, that something followed a statement read whole, describes stray trailing text: a different mistake, and one that sends the reader to the end of the line rather than to the brackets.
+    /// </remarks>
+    [Theory]
+    [InlineData("f := zero()", "zero")]
+    [InlineData("f := epsilon()", "epsilon")]
+    [InlineData("f := bucket(2, 5)\ng := f + zero()", "zero")]
+    public void ANullaryConstantWrittenWithBracketsIsToldSo(string programText, string constant)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal($"'{constant}' takes no arguments", error.Message);
+    }
+
+    /// <summary>
     /// A single equals sign is the operator, so nothing is claimed about it.
     /// </summary>
     [Fact]
