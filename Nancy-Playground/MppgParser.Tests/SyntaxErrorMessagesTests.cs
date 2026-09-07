@@ -240,6 +240,59 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
+    /// A character chosen to look like one of the syntax is named for what it is, and for what to type instead.
+    /// </summary>
+    /// <remarks>
+    /// The message alone cannot help here: on screen the character is the thing that already looked right, so the hint spells the code point out.
+    /// These arrive by copying out of a paper or a PDF, which is how the scripts under <c>Examples/</c> were written.
+    /// </remarks>
+    [Theory]
+    [InlineData("x := 5 \u2212 3", "\u2212", "U+2212 MINUS SIGN", "'-'")]
+    [InlineData("x := 1\ny := x \u00f7 2", "\u00f7", "U+00F7 DIVISION SIGN", "'/'")]
+    [InlineData("x := 2 \u00d7 3", "\u00d7", "U+00D7 MULTIPLICATION SIGN", "'*'")]
+    [InlineData("f := bucket(2, 5)\nplot(f, out=\u201cp.png\u201d)", "\u201c", "U+201C LEFT DOUBLE QUOTATION MARK", "'\"'")]
+    [InlineData("x := 5\ny := x \u2264 3", "\u2264", "U+2264 LESS-THAN OR EQUAL TO", "'<='")]
+    public void ALookAlikeCharacterIsNamedWithWhatToTypeInstead(
+        string programText, string character, string codePoint, string instead)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal($"'{character}' is not a supported character", error.Message);
+        Assert.Equal(
+            $"'{character}' is U+{codePoint[2..6]} {codePoint[7..]}, which often comes from copied text; "
+                + $"the syntax uses {instead} here.",
+            error.Hint);
+    }
+
+    /// <summary>
+    /// The same sentence is used where the character is written inside a name, in place of the one saying only that it is unsupported.
+    /// </summary>
+    [Fact]
+    public void ALookAlikeInsideANameIsNamedTheSameWay()
+    {
+        var error = FirstError("a\u2260b := 1");
+
+        Assert.Equal("'\u2260' is not a valid name", error.Message);
+        Assert.Equal(
+            "'\u2260' is U+2260 NOT EQUAL TO, which often comes from copied text; the syntax uses '!=' here.",
+            error.Hint);
+    }
+
+    /// <summary>
+    /// A character that is not a look-alike is not given one, nothing being invented about what was meant.
+    /// </summary>
+    [Theory]
+    [InlineData("x := 1 @ 2")]
+    [InlineData("f := bucket(2, @)")]
+    public void ACharacterThatIsNotALookAlikeGetsNoSubstitution(string programText)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal("'@' is not a supported character", error.Message);
+        Assert.DoesNotContain("the syntax uses", error.Hint ?? string.Empty);
+    }
+
+    /// <summary>
     /// The property form of <c>assert</c> under a version that does not have it is told so, where it read as a variable named 'is'.
     /// </summary>
     /// <remarks>
