@@ -5,6 +5,7 @@ namespace Unipi.Nancy.Playground.MppgParser.ErrorMatchers;
 /// </summary>
 /// <remarks>
 /// An argument of a plot is an option or a function, so a name that is neither cannot be reported as an unknown variable without guessing which was meant.
+/// The name is what this is about: a token after the equals sign stands in the option's value, where a name is one candidate spelling among others and what is wrong is the value.
 /// The equals sign after it is what says: with one, the name was written as an option, and without one, as a function.
 /// Written as an option, the name may still be a real one, each alternative of <c>plotOption</c> being gated on it: a value of the wrong kind leaves no alternative to enter and so fails at the name, which would read as the option not existing when what is wrong is the value.
 /// <see cref="PlotOptions"/> is what tells the two apart, and what says which kind each option takes.
@@ -19,7 +20,10 @@ internal sealed class PlotArgumentMatcher : IErrorMatcher<ParserError>
         => error.Rule.IsInside("plotArg")
             && error.Tokens.Offending is { } token
             && token.Type == Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
-            && !error.IsDeclared(token.Text);
+            && !error.IsDeclared(token.Text)
+            // an equals sign before it puts the token in the value of an option, not in the name of an argument,
+            // which is PlotOptionValueMatcher's to answer: it reads the same position positively
+            && error.Tokens.Previous?.Text != "=";
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)
