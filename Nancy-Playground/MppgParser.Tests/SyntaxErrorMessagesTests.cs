@@ -45,6 +45,9 @@ public class SyntaxErrorMessagesTests
     // the parser read past the keyword and stopped at the assignment
     [InlineData("star := 3", "star")]
     [InlineData("inv := 3", "inv")]
+    // the two spellings the original console owns, taken as part of the 1.0 baseline
+    [InlineData("Affine := 3", "Affine")]
+    [InlineData("Inf := 3", "Inf")]
     public void KeywordUsedAsNameIsNamed(string programText, string keyword)
     {
         var error = FirstError(programText);
@@ -139,6 +142,12 @@ public class SyntaxErrorMessagesTests
     [InlineData("not := 5\nassert(not = 5)")]
     [InlineData("subadditive := 7\nassert(subadditive = 7)")]
     [InlineData("#!syntax version 1.3\nis := 3\nassert(is = 3)")]
+    // the spellings the original console does not own stay ordinary names, which round 8 confirmed
+    // of RTaW too: only 'Affine', 'Inf' and 'Infinity' are taken, not their upper-case neighbours
+    [InlineData("BUCKET := 5\nassert(BUCKET = 5)")]
+    [InlineData("INF := 6\nassert(INF = 6)")]
+    [InlineData("INFINITY := 7\nassert(INFINITY = 7)")]
+    [InlineData("Bucket := 8\nassert(Bucket = 8)")]
     public void KeywordInItsPlaceIsNoError(string programText)
     {
         Assert.Empty(Program.FromText(programText).Errors);

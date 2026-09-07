@@ -66,7 +66,7 @@ Here is the information in a markdown table format:
 |----|----|----|
 | ratency(a,b) | Constructs a rate-latency service function with rate $a \geq 0$ and latency $b \geq 0$. | ✅ |
 | bucket(a,b)| Constructs a leaky bucket arrival function with slope $a \geq 0$ and constant $b \geq 0$. | ✅ |
-| affine(a,b)| Constructs an affine function with slope $a$ and constant $b$. The function is right-continuous at $x=0$, i.e., $f(0+)=f(0)$. | ✅ |
+| affine(a,b)| Constructs an affine function with slope $a$ and constant $b$. The function is right-continuous at $x=0$, i.e., $f(0+)=f(0)$. Also spelled `Affine`, which the original console takes. | ✅ |
 | step(o,h) | Constructs a step function with the step occurring at time $o$ and height $h$. The step is left-continuous. | ✅ |
 | stair(o,l,h)| Constructs a staircase function with the first step at time $o$, length $l$, and height $h$. It is left continuous. | ✅ |
 | delay(o) | Constructs a burst-delay function that occurs at time $o$. | ✅ |
@@ -164,6 +164,10 @@ They can be written in 4 notations:
     - as rationals (`3/2`, `-2/3`)
     - as decimals (`0.25`)
     - $\pm\infty$ (`+inf`, `-inf`, `+infinity`, `-infinity`)
+
+The infinity literal is also written with a capital first letter, as `+Inf` and `+Infinity`, which the original console takes and which is therefore part of the `1.0` baseline.
+All upper case is not: `+INF` and `+INFINITY` are refused, there as here, and so is a mixed `+iNf`.
+`Inf` and `Infinity` are keywords, so they cannot be variable names, while `INF` and `INFINITY` can.
 
 ## Function-returning operations
 
