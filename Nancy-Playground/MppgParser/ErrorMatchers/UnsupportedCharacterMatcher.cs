@@ -17,5 +17,8 @@ internal sealed class UnsupportedCharacterMatcher : IErrorMatcher<LexerError>
 
     /// <inheritdoc/>
     public RewrittenMessage Write(LexerError error)
-        => new($"'{error.Character}' is not a supported character");
+        => new(
+            $"'{error.Character}' is not a supported character",
+            // a look-alike is the one case where the character alone does not say what happened, it having been chosen to look right
+            LookAlikeCharacters.HintFor(error.Character));
 }

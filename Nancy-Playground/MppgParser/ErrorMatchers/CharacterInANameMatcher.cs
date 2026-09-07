@@ -18,5 +18,7 @@ internal sealed class CharacterInANameMatcher : IErrorMatcher<LexerError>
     /// <inheritdoc/>
     public RewrittenMessage Write(LexerError error)
         => new($"'{error.Character}' is not a valid name",
-            $"'{error.Character}' is not a supported character.");
+            // the look-alike sentence says more than "not supported" does, where the character is one
+            LookAlikeCharacters.HintFor(error.Character)
+                ?? $"'{error.Character}' is not a supported character.");
 }
