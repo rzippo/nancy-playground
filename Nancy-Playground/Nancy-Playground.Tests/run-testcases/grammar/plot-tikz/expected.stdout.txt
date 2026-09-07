@@ -21,7 +21,7 @@ g = bucket(2, 1)
 		legend pos = south east
 	]
 		% lines out of order, for the legend
-		\addplot [ color = blue!60!black, thick, -, solid ] coordinates { (0, 0) (3, 0) (6, 3) (6.18, 3.18) };
+		\addplot [ color = blue!60!black, thick, -, solid ] coordinates { (0, 0) (3, 0) (6.18, 3.18) };
 
 		\addlegendentry{$ f $};
 
@@ -62,9 +62,9 @@ g = bucket(2, 1)
 		legend pos = south east
 	]
 		% lines out of order, for the legend
-		\addplot [ color = blue!60!black, thick, -, solid ] coordinates { (0, 0) (3, 0) (10, 7) (10.3, 7.3) };
+		\addplot [ color = blue!60!black, thick, -, solid ] coordinates { (0, 0) (3, 0) (10.3, 7.3) };
 
-		\addplot [ color = green!60!black, thick, )-, dashed, shorten < = 1pt ] coordinates { (0, 1) (10, 21) (10.3, 21.6) };
+		\addplot [ color = green!60!black, thick, )-, dashed, shorten < = 1pt ] coordinates { (0, 1) (10.3, 21.6) };
 
 		\addlegendentry{$ f $};
 		\addlegendentry{$ g $};
