@@ -21,6 +21,15 @@ public abstract record class Statement
     public string InlineComment { get; init; } = string.Empty;
 
     /// <summary>
+    /// The line of the program the statement was written on, counted from one, or null where there is no program around it.
+    /// </summary>
+    /// <remarks>
+    /// What a syntax error has carried from the start, and what an execution error had nothing to be reported against: that failure happens after parsing, where only the statement is left.
+    /// Null for a statement parsed on its own, which is how interactive mode reads a line: there is no script for a number to index into.
+    /// </remarks>
+    public int? Line { get; init; }
+
+    /// <summary>
     /// Diagnostics about the statement that do not stop it from running, reported by the formatters alongside its output.
     /// See <see cref="Utility.ScalarDivisionGrouping"/> for the one case that currently produces them.
     /// </summary>

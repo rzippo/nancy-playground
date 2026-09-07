@@ -260,7 +260,7 @@ public class AnsiConsoleStatementFormatter : IStatementFormatter
 
             default:
             {
-                Console.MarkupLineInterpolated($"[red]Execution error[/]: {error.Exception.Message}");
+                Console.MarkupLineInterpolated($"[red]Execution error{statement.Where()}[/]: {error.Exception.Message}");
                 break;
             }
         }

@@ -66,7 +66,7 @@ public class MppgClassicStatementFormatter : IStatementFormatter
         }
         else
         {
-            Console.WriteLine($"Error: {error.Exception.Message}");
+            Console.WriteLine($"Error{statement.Where()}: {error.Exception.Message}");
         }
     }
 

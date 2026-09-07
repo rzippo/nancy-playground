@@ -41,7 +41,7 @@ public class PlainConsoleStatementFormatter: IStatementFormatter
     /// </summary>
     public void FormatError(Statement statement, ErrorOutput error)
     {
-        Writer.WriteLine($"Error: {error.Exception.Message}");
+        Writer.WriteLine($"Error{statement.Where()}: {error.Exception.Message}");
     }
 
     /// <summary>

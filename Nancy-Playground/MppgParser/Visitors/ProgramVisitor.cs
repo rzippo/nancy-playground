@@ -60,7 +60,8 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
                     }
                     statement = statement with
                     {
-                         Warnings = ScalarDivisionGrouping.WarningsFor(statementLine)
+                         Warnings = ScalarDivisionGrouping.WarningsFor(statementLine),
+                         Line = statementLine.Start?.Line
                     };
                     statements.Add(statement);
                }
