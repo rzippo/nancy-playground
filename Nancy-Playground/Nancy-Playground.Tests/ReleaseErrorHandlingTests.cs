@@ -43,6 +43,56 @@ public class ReleaseErrorHandlingTests
 #endif
     }
 
+    /// <summary>
+    /// A program whose second statement fails while it runs, rather than while it parses: <c>stair</c> is given a step length of zero.
+    /// </summary>
+    private const string ExecutionErrorProgram = """
+        a := 1
+        f := stair(1, 0, 3)
+        printExpression(a)
+        """;
+
+    /// <summary>
+    /// An execution error under <c>Stop</c> abandons the run, so the exit code has to say the script did not run, as it already does for a syntax error.
+    /// </summary>
+    [Fact]
+    public void StopExitsNonZeroOnAnExecutionError()
+    {
+#if DEBUG
+        return;
+#else
+        using var script = TemporaryScript.Create(ExecutionErrorProgram);
+        var (exitCode, output) = Run(script.Path, "Stop");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Execution error", output);
+        // the run was abandoned at the failing statement, so what follows it never ran
+        Assert.DoesNotContain("printExpression", output);
+#endif
+    }
+
+    /// <summary>
+    /// <c>Continue</c> keeps the exit code at zero, as it already does for a recovered syntax error: it is the mode that says to carry on through failures, and the run does complete.
+    /// </summary>
+    /// <remarks>
+    /// Pinned so that the fix for <c>Stop</c> is not quietly widened into a change of what <c>Continue</c> reports.
+    /// </remarks>
+    [Fact]
+    public void ContinueKeepsExitZeroOnAnExecutionError()
+    {
+#if DEBUG
+        return;
+#else
+        using var script = TemporaryScript.Create(ExecutionErrorProgram);
+        var (exitCode, output) = Run(script.Path, "Continue");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Execution error", output);
+        // the statements after the failing one are executed
+        Assert.Contains("printExpression", output);
+#endif
+    }
+
     private static (int ExitCode, string Output) Run(string path, string onError)
     {
         var console = new TestConsole();
