@@ -29,6 +29,7 @@ internal static class SyntaxErrorMessages
         new UnknownVariableMatcher(),
         new ScalarCallArgumentsMatcher(),
         new IntervalEndMatcher(),
+        new DoubledEqualsMatcher(),
         new AssertionComparisonMatcher(),
         new PropertyNameMatcher(),
         new WrongKindOfVariableMatcher(),
