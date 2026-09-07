@@ -365,6 +365,26 @@ internal sealed record ParserError(
     }
 
     /// <summary>
+    /// The token <paramref name="steps"/> places after the offending one on its line, or null where the line does not reach that far on.
+    /// </summary>
+    /// <remarks>
+    /// The mirror of <see cref="TokenBefore"/>, for what is written after the two beside the offending token, e.g. the property name past the <c>not</c> in <c>is not subadditive</c>.
+    /// </remarks>
+    public IToken? TokenAfter(int steps)
+    {
+        if (Tokens.Offending is not { } offending || LineTokens is not { Count: > 0 } tokens)
+            return null;
+
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i].TokenIndex == offending.TokenIndex)
+                return i + steps < tokens.Count ? tokens[i + steps] : null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// How many round brackets the line opens and closes, which are equal in a line that is written whole.
     /// </summary>
     /// <remarks>
@@ -475,6 +495,36 @@ internal sealed record ParserError(
                 return Tokens.Previous;
 
             return null;
+        }
+    }
+
+    /// <summary>
+    /// The version in force where the line writes the property form of <c>assert</c> and that version has no such form, or null where it is about something else.
+    /// </summary>
+    /// <remarks>
+    /// <c>is</c>, <c>not</c> and the property names are contextual, so they are absent from <see cref="VersionedKeywords"/> on purpose: a program of an earlier version may still name a variable <c>is</c>, and the hint written for a keyword of a later version would be wrong about it.
+    /// The shape read here is narrower than that word: <c>is</c> inside an assertion, followed by a property name, with the property form not yet in the syntax.
+    /// A fact rather than a matcher's own reading, since one matcher says so and <see cref="ErrorMatchers.UnknownVariableMatcher"/> has to keep quiet about it.
+    /// </remarks>
+    public SyntaxVersion? PropertyAssertionOfALaterVersion
+    {
+        get
+        {
+            if (Version is not { } inForce || inForce >= SyntaxVersion.V1_4)
+                return null;
+
+            if (!Rule.IsInside("assertion")
+                || Tokens.Offending is not { } token
+                || token.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+                || token.Text != "is"
+                || IsDeclared(token.Text))
+                return null;
+
+            // 'is subadditive', and 'is not subadditive' where the negation stands between the two
+            var named = Tokens.Next?.Text == "not" ? TokenAfter(2) : Tokens.Next;
+            return named is not null && AssertProperties.IsPropertyName(named.Text)
+                ? inForce
+                : null;
         }
     }
 }

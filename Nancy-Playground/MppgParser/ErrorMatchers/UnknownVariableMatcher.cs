@@ -20,7 +20,9 @@ internal sealed class UnknownVariableMatcher : IErrorMatcher<ParserError>
             // a name the line opens an assignment with is not unknown, it is the name being assigned
             && !error.IsAssignmentWrittenWithAnEquals
             // a word the version in force does not have is an operation the program cannot use, not a name it forgot to declare
-            && error.KeywordOfALaterVersion is null;
+            && error.KeywordOfALaterVersion is null
+            // 'is' opening a property assertion the version does not have is that form, not a name
+            && error.PropertyAssertionOfALaterVersion is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

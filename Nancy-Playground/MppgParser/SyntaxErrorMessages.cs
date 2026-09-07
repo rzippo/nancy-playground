@@ -20,6 +20,7 @@ internal static class SyntaxErrorMessages
     [
         new KeywordUsedAsNameMatcher(),
         new KeywordOfALaterVersionMatcher(),
+        new PropertyAssertionOfALaterVersionMatcher(),
         new AssignmentOperatorMatcher(),
         new MissingTokenMatcher(),
         new WrongNumberOfArgumentsMatcher(),
@@ -29,6 +30,7 @@ internal static class SyntaxErrorMessages
         new ScalarCallArgumentsMatcher(),
         new IntervalEndMatcher(),
         new AssertionComparisonMatcher(),
+        new PropertyNameMatcher(),
         new WrongKindOfVariableMatcher(),
         new StatementCannotStartMatcher(),
         new PlotOptionValueMatcher(),
