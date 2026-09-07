@@ -75,6 +75,9 @@ public class ErrorMatcherTests
         "ab@ := 1",
         "a@b := 1",
         "f := bucket(2, 5)\nplot(f, out=\"x)",
+        // an operator whose hyphen a copied space split, as a PDF transcription writes it
+        "g := right - ext ( stair (1 ,1 ,1))",
+        "f := bucket(2, 5)\ng := left - ext(f)",
         // characters that look like ones the syntax uses, which arrive by copying
         "x := 5 \u2212 3",
         "f := bucket(2, 5)\nplot(f, out=\u201cp.png\u201d)",
