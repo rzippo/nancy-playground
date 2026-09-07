@@ -188,6 +188,43 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
+    /// A property <c>assert</c> cannot check is named, rather than left with what ANTLR said about a token it could not use.
+    /// </summary>
+    /// <remarks>
+    /// The properties are long words and were new in 1.4, so a misspelling is a likely mistake; the hint sends the reader to the list rather than guessing which was meant, nothing being invented.
+    /// </remarks>
+    [Theory]
+    [InlineData("assert(bucket(2,5) is subbadditive)", "subbadditive")]
+    [InlineData("assert(bucket(2,5) is not subbadditive)", "subbadditive")]
+    [InlineData("assert(bucket(2,5) is nosuchproperty)", "nosuchproperty")]
+    public void APropertyThatAssertCannotCheckIsNamed(string programText, string property)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal($"'{property}' is not a property 'assert' can check", error.Message);
+        Assert.Equal("The properties are listed by 'manual assert'.", error.Hint);
+    }
+
+    /// <summary>
+    /// The property form of <c>assert</c> under a version that does not have it is told so, where it read as a variable named 'is'.
+    /// </summary>
+    /// <remarks>
+    /// 'is' is contextual, so it is not in <see cref="VersionedKeywords"/> and the hint written for a keyword of a later version does not reach it: a program of 1.3 may still name a variable 'is', and saying it is reserved would be wrong.
+    /// </remarks>
+    [Theory]
+    [InlineData("#!syntax version 1.3\nassert(bucket(2,5) is subadditive)", "1.3")]
+    [InlineData("#!syntax version 1.0\nassert(bucket(2,5) is not concave)", "1.0")]
+    public void ThePropertyFormOfAssertIsNotInAnEarlierVersion(string programText, string version)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal($"'assert' has no property form in syntax version {version}", error.Message);
+        Assert.Equal(
+            "The property form is from version 1.4 on: to use it, declare '#!syntax version 1.4', or later, before any other statement.",
+            error.Hint);
+    }
+
+    /// <summary>
     /// An option of a plot given a value of the wrong kind is told what its own option takes, rather than that the option does not exist.
     /// </summary>
     /// <remarks>
