@@ -29,6 +29,9 @@ public class ErrorMatcherTests
         "star := 3",
         "inv := 3",
         "#!syntax version 1.3\nfloor := 3",
+        // equality written with two signs, inside an assertion and outside one
+        "f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f == g)",
+        "assert(1 == 2)",
         // a property assertion: a word that is not a property, and the form itself under a version without it
         "assert(bucket(2,5) is subbadditive)",
         "assert(bucket(2,5) is not subbadditive)",
