@@ -15,18 +15,17 @@ public class NumberLiteralVisitor : MppgBaseVisitor<Rational>
     public override Rational VisitNumberLiteral(Unipi.MppgParser.Grammar.MppgParser.NumberLiteralContext context)
     {
         var numberText = context.GetText();
+        var signed = numberText.Length > 0 && (numberText[0] == '+' || numberText[0] == '-');
+        var magnitude = signed ? numberText[1..] : numberText;
+
         Rational value;
-        if (numberText.Contains("inf") || numberText.Contains("infinity") || numberText.Contains("Infinity"))
+        // The four spellings of INFINITE_NUMBER_ABS_LITERAL, matched whole: a substring test read
+        // 'Inf' as no infinity at all, the lexer taking it and this refusing it.
+        // Keep in step with that lexer rule, which is where the accepted set is decided.
+        if (magnitude is "inf" or "Inf" or "infinity" or "Infinity")
         {
-            if (numberText[0] == '+')
-                value = Rational.PlusInfinity;
-            else if (numberText[0] == '-')
-                value = Rational.MinusInfinity;
-            else if (numberText[0] == 'i' || numberText[0] == 'I')
-                // assume + is the default
-                value = Rational.PlusInfinity;
-            else
-                throw new Exception($"Invalid number literal: {numberText}");
+            // unsigned reads as positive, as it does for every other literal
+            value = numberText[0] == '-' ? Rational.MinusInfinity : Rational.PlusInfinity;
         }
         else if(numberText.Contains('.'))
         {

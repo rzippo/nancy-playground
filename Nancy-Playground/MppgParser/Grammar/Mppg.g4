@@ -93,6 +93,8 @@ grammar Mppg;
         "ratency",
         "bucket",
         "affine",
+        // the second spelling the original console takes, which the lookahead must know as well as the rule
+        "Affine",
         "step",
         "stair",
         "delay",
@@ -558,7 +560,9 @@ WHITE_SPACE : [ \t]+ -> skip;
 NUMBER_ABS_LITERAL : INTEGER_LITERAL | DECIMAL_NUMBER_ABS_LITERAL | INFINITE_NUMBER_ABS_LITERAL;
 INTEGER_LITERAL : [0-9]+;
 DECIMAL_NUMBER_ABS_LITERAL : [0-9]+('.'[0-9]+)?;
-INFINITE_NUMBER_ABS_LITERAL : 'inf'|'infinity'|'Infinity';
+// The spellings the original console takes, hence the 1.0 baseline: lower case or a capital first
+// letter. 'INF' and the mixed 'iNf' are refused there and stay refused here (RTaW probe round 8).
+INFINITE_NUMBER_ABS_LITERAL : 'inf'|'Inf'|'infinity'|'Infinity';
 
 ASSIGN : ':=';
 PLUS : '+';
@@ -742,7 +746,9 @@ functionConstructor
 
 rateLatency : 'ratency' '(' numberExpression ',' numberExpression ')';
 tokenBucket : 'bucket' '(' numberExpression ',' numberExpression ')';
-affineFunction : 'affine' '(' numberExpression ',' numberExpression ')';
+// 'Affine' is a second spelling the original console takes, alone among the constructors: 'Bucket',
+// 'Stair', 'Ratency' and 'Delay' are ordinary names there (RTaW probe round 8).
+affineFunction : ('affine'|'Affine') '(' numberExpression ',' numberExpression ')';
 stepFunction : 'step' '(' numberExpression ',' numberExpression ')';
 stairFunction : 'stair' '(' numberExpression ',' numberExpression ',' numberExpression ')';
 delayFunction : 'delay' '(' numberExpression ')';
