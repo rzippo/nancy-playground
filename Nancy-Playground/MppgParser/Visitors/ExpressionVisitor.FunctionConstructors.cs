@@ -27,8 +27,9 @@ public partial class ExpressionVisitor
         if (latency.IsPlusInfinite)
             return Expressions.Expressions.FromCurve(Curve.PlusInfinite(), name: "epsilon");
 
-        if (rate.IsPlusInfinite)
-            throw new InvalidOperationException("Only finite slope allowed");
+        ConstructorArgument.Finite("ratency", "rate", rate);
+        ConstructorArgument.NonNegative("ratency", "rate", rate);
+        ConstructorArgument.NonNegative("ratency", "latency", latency);
 
         var curve = new RateLatencyServiceCurve(rate, latency);
         var curveExp = Expressions.Expressions.FromCurve(curve, name: $"ratency_{{{rate}, {latency}}}");
@@ -53,11 +54,8 @@ public partial class ExpressionVisitor
         var a = aExp.Compute();
         var b = bExp.Compute();
 
-        if (a.IsPlusInfinite)
-            throw new InvalidOperationException("Only finite slopes allowed");
-
-        if (b.IsPlusInfinite)
-            throw new InvalidOperationException("Only finite constants allowed");
+        ConstructorArgument.Finite("bucket", "slope", a);
+        ConstructorArgument.Finite("bucket", "constant", b);
 
         var curve = new SigmaRhoArrivalCurve(b, a);
         var curveExp = Expressions.Expressions.FromCurve(curve, name: $"bucket_{{{a}, {b}}}");
@@ -128,8 +126,8 @@ public partial class ExpressionVisitor
         var o = oExp.Compute();
         var h = hExp.Compute();
 
-        if (o.IsPlusInfinite)
-            throw new InvalidOperationException("Only finite step lengths allowed");
+        ConstructorArgument.Finite("step", "time", o);
+        ConstructorArgument.NonNegative("step", "time", o);
 
         var curve = new StepCurve(h, o);
         var curveExp = Expressions.Expressions.FromCurve(curve, name: $"step_{{{o}, {h}}}");
@@ -157,6 +155,10 @@ public partial class ExpressionVisitor
         var l = lExp.Compute();
         var h = hExp.Compute();
 
+        ConstructorArgument.Finite("stair", "length", l);
+        ConstructorArgument.Positive("stair", "length", l);
+        ConstructorArgument.NonNegative("stair", "offset", o);
+
         var curve = new StairCurve(h, l).DelayBy(o);
         var curveExp = Expressions.Expressions.FromCurve(curve, name: $"stair_{{{o}, {l}, {h}}}");
 
@@ -179,8 +181,8 @@ public partial class ExpressionVisitor
 
         var d = dExp.Compute();
 
-        if (d.IsPlusInfinite)
-            throw new InvalidOperationException("Only finite latency allowed");
+        ConstructorArgument.Finite("delay", "offset", d);
+        ConstructorArgument.NonNegative("delay", "offset", d);
 
         var curve = new DelayServiceCurve(d);
         var curveExp = curve.ToExpression();
