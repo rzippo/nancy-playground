@@ -1,0 +1,6 @@
+f := bucket(2, 5)
+g := ratency(3, 1)
+h := bucket(1, 8)
+plot(f, g, h, out = "default.png", gui = "no")
+plot(f, g, h, styles = "no", out = "solid.png", gui = "no")
+plot(f, g, h, styles = "dotted,solid", out = "cycle.png", gui = "no")
