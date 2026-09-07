@@ -75,6 +75,10 @@ public class ErrorMatcherTests
         "ab@ := 1",
         "a@b := 1",
         "f := bucket(2, 5)\nplot(f, out=\"x)",
+        // characters that look like ones the syntax uses, which arrive by copying
+        "x := 5 \u2212 3",
+        "f := bucket(2, 5)\nplot(f, out=\u201cp.png\u201d)",
+        "a\u2260b := 1",
         // a token that could not stand where it did, where what was expected is named or spelled
         "x := ]",
         "x := * 2",
