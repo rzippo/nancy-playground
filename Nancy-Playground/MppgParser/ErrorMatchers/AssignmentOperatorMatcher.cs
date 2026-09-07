@@ -16,5 +16,10 @@ internal sealed class AssignmentOperatorMatcher : IErrorMatcher<ParserError>
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)
-        => new($"an assignment to '{error.NameAssignedWithAnEquals!.Text}' is written with ':=', not with '='");
+        // the message names the variable and both operators, all of them on the offending line;
+        // without this the same mistake is shown two ways, the error landing at column 0 on an
+        // undeclared name and on the '=' where the name is declared
+        => new(
+            $"an assignment to '{error.NameAssignedWithAnEquals!.Text}' is written with ':=', not with '='",
+            ShowPreviousLine: false);
 }
