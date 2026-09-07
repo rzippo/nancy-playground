@@ -25,6 +25,10 @@ public class SyntaxErrorExcerptTests
         "#!syntax version 1.0\nf := bucket(2, 5)\nprintExpression(f)",
         "f := bucket(2, 5)",
         "printExpression(f)")]
+    // an assignment written with '=', which lands on the name where it is undeclared and on the '='
+    // where it is not, so the same mistake was shown two ways before this
+    [InlineData("a := 1\nb = 2", "a := 1", "b = 2")]
+    [InlineData("f := bucket(2, 5)\nf = 3", "f := bucket(2, 5)", "f = 3")]
     public void AMessageThatNamesItsOwnLineShowsOnlyThatLine(
         string program, string previousLine, string offendingLine)
     {
