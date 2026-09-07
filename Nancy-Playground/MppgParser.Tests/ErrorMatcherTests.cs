@@ -75,6 +75,9 @@ public class ErrorMatcherTests
         "ab@ := 1",
         "a@b := 1",
         "f := bucket(2, 5)\nplot(f, out=\"x)",
+        // a constant of the syntax written with the brackets every other constructor takes
+        "f := zero()",
+        "f := epsilon()",
         // an operator whose hyphen a copied space split, as a PDF transcription writes it
         "g := right - ext ( stair (1 ,1 ,1))",
         "f := bucket(2, 5)\ng := left - ext(f)",

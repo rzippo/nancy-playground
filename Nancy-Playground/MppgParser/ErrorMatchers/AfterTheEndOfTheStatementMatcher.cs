@@ -21,7 +21,9 @@ internal sealed class AfterTheEndOfTheStatementMatcher : IErrorMatcher<ParserErr
             && !TokenFacts.EndsTheLine(error.Tokens.Previous)
             && error.Expected.AreOnlyTheEndOfTheStatement
             // an infix operation of a later version reads as a name after the statement, and is not one
-            && error.KeywordOfALaterVersion is null;
+            && error.KeywordOfALaterVersion is null
+            // brackets after a constant are that constant being called, not text after a statement
+            && error.NullaryConstantGivenBrackets is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

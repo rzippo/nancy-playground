@@ -499,6 +499,20 @@ internal sealed record ParserError(
     }
 
     /// <summary>
+    /// The constant written with the brackets of a call, or null where the line writes none that way.
+    /// </summary>
+    /// <remarks>
+    /// <c>zero</c> and <c>epsilon</c> are the two the syntax spells without brackets, so a pair after either is the habit of every other constructor rather than anything the grammar can take.
+    /// A fact rather than a matcher's own reading, since one matcher says so and <see cref="ErrorMatchers.AfterTheEndOfTheStatementMatcher"/> has to keep quiet about it: to that one the brackets are simply text after a statement it read whole, which is true of the token and wrong about the mistake.
+    /// </remarks>
+    public IToken? NullaryConstantGivenBrackets
+        => Tokens.Offending?.Text == "("
+            && Tokens.Previous is { } constant
+            && constant.Text is "zero" or "epsilon"
+                ? constant
+                : null;
+
+    /// <summary>
     /// The hyphenated operator the line splits with spaces, with the token to point at, or null where it splits none.
     /// </summary>
     /// <remarks>
