@@ -49,6 +49,42 @@ public class SyntaxErrorExcerptTests
         Assert.Contains("f := bucket(2, 5)", output);
     }
 
+    /// <summary>
+    /// The printer's own rule, without a parse behind it: the flag alone decides, and nothing else about the error does.
+    /// </summary>
+    /// <remarks>
+    /// The two cases differ in <c>ShowPreviousLine</c> and in nothing else, so neither can pass for another reason.
+    /// </remarks>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public void ThePrinterKeepsTheLineBeforeOnlyWhenTheMessageAsksForIt(
+        bool showPreviousLine, bool expectPreviousLine)
+    {
+        var console = new TestConsole();
+        console.Profile.Capabilities.Ansi = false;
+        console.Profile.Width = int.MaxValue;
+
+        var error = new MppgParser.SyntaxErrorInfo(
+            Line: 2,
+            Column: 0,
+            Message: "something is wrong",
+            Type: MppgParser.SyntaxErrorInfo.ErrorType.Parser,
+            OffendingText: "zzz",
+            OffendingTokenType: null,
+            RuleName: null,
+            RuleStack: null,
+            Expected: null,
+            SourceLine: "zzz",
+            PreviousLine: "a := 1",
+            ShowPreviousLine: showPreviousLine);
+
+        SyntaxErrorPrinter.PrintSourceExcerpt(console, error, "red");
+
+        Assert.Contains("zzz", console.Output);
+        Assert.Equal(expectPreviousLine, console.Output.Contains("a := 1"));
+    }
+
     private static string Run(string program)
     {
         using var script = TemporaryScript.Create(program);

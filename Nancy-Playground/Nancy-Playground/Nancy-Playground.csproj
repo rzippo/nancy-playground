@@ -28,6 +28,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- SyntaxErrorPrinter is internal to the CLI, and its excerpt rules are worth pinning directly rather than only through the output of a whole run. -->
+    <InternalsVisibleTo Include="Unipi.Nancy.Playground.Cli.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MppgParser\MppgParser.csproj" />
   </ItemGroup>
 
