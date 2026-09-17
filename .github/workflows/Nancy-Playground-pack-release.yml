@@ -23,6 +23,7 @@ jobs:
       NANCY_PLAYGROUND_TESTS: "Nancy-Playground/Nancy-Playground.Tests/Nancy-Playground.Tests.csproj"
       MPPG_PARSER_TESTS: "Nancy-Playground/MppgParser.Tests/MppgParser.Tests.csproj"
       NANCY_PLAYGROUND_PACKS: "Nancy-Playground/Nancy-Playground/nupkg/*.nupkg"
+      SHIPPED_TFM: "net8.0"
 
     steps:
       - uses: actions/checkout@v4
@@ -54,14 +55,17 @@ jobs:
       - name: Build Nancy-Playground.Tests
         run: dotnet build $NANCY_PLAYGROUND_TESTS --configuration $BUILD_CONFIG
 
+      # The projects multi-target so the other bands can be run on demand; CI runs the one that ships.
       - name: Test MppgParser
-        run: dotnet test --project $MPPG_PARSER_TESTS --configuration $BUILD_CONFIG -- --stop-on-fail on
+        run: dotnet test --project $MPPG_PARSER_TESTS --configuration $BUILD_CONFIG --framework $SHIPPED_TFM -- --stop-on-fail on
 
       - name: Test Nancy-Playground
-        run: dotnet test --project $NANCY_PLAYGROUND_TESTS --configuration $BUILD_CONFIG -- --stop-on-fail on
+        run: dotnet test --project $NANCY_PLAYGROUND_TESTS --configuration $BUILD_CONFIG --framework $SHIPPED_TFM -- --stop-on-fail on
 
+      # The build above covers every target framework; the package carries only the shipped one,
+      # which is the single tree every supported SDK can install.
       - name: Pack
-        run: dotnet pack $NANCY_PLAYGROUND --configuration $BUILD_CONFIG --no-restore --no-build
+        run: dotnet pack $NANCY_PLAYGROUND --configuration $BUILD_CONFIG -p:TargetFrameworks=$SHIPPED_TFM
 
       - name: Publish
         run: dotnet nuget push $NANCY_PLAYGROUND_PACKS --source 'https://api.nuget.org/v3/index.json' --api-key ${{secrets.NUGET_API_KEY}}
