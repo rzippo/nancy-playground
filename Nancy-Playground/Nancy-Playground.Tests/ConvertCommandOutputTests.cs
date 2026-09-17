@@ -222,6 +222,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -363,6 +364,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -524,6 +526,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -671,6 +674,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -776,6 +780,7 @@ public class ConvertCommandOutputTests
             var buildPersistPath = Path.Combine(outputDir, "build-output");
             await using var buildScope = new BuildOutputScope(buildPersistPath);
             var buildDir = buildScope.Path;
+            SkipUnlessRunnable();
             var buildResult = await CliWrap.Cli.Wrap("dotnet")
                 .WithArguments(BuildArguments(programPath, buildDir))
                 .WithValidation(CommandResultValidation.None)
@@ -943,6 +948,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -1084,6 +1090,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -1244,6 +1251,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -1386,6 +1394,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)
@@ -1522,6 +1531,7 @@ public class ConvertCommandOutputTests
         var buildPersistPath = Path.Combine(outputDir, "build-output");
         await using var buildScope = new BuildOutputScope(buildPersistPath);
         var buildDir = buildScope.Path;
+        SkipUnlessRunnable();
         var buildResult = await CliWrap.Cli.Wrap("dotnet")
             .WithArguments(BuildArguments(programPath, buildDir))
             .WithValidation(CommandResultValidation.None)

@@ -155,6 +155,12 @@ public class ConvertCommand : Command<ConvertCommand.Settings>
 
         Console.MarkupLine($"[yellow]Conversion complete.[/]");
 
+        if (FileBasedApps.UnrunnableReason is { } reason)
+        {
+            Console.MarkupLine($"[yellow]Warning:[/] the program was written, but {Markup.Escape(reason)}.");
+            Console.MarkupLine($"[yellow]Install it from https://dotnet.microsoft.com/download to run `dotnet run {Markup.Escape(nancyFile.Name)}`.[/]");
+        }
+
         return 0;
     }
 }

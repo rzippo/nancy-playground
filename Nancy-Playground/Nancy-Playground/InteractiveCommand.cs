@@ -339,6 +339,8 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
 
             File.WriteAllLines(outputPath, (IEnumerable<string>)programNancyCode);
             Console.MarkupLine($"[green]Program converted successfully to[/] [blue]{Escape(outputPath)}[/].");
+            if (FileBasedApps.UnrunnableReason is { } reason)
+                Console.MarkupLine($"[yellow]Warning:[/] {Escape(reason)}; install it from https://dotnet.microsoft.com/download.");
         }
         catch (SyntaxErrorException e) when (e.Error is { } error)
         {

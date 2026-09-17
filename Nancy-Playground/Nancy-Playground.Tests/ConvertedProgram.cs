@@ -13,4 +13,17 @@ static class ConvertedProgram
 
     public static string[] BuildArguments(string programPath, string buildDir) =>
         ["build", programPath, "-o", buildDir, OutsideCentralPackageManagement];
+
+    /// <summary>
+    /// Skips the calling test when no installed SDK can build a file-based app, which is what a converted program is.
+    /// </summary>
+    /// <remarks>
+    /// Without this the whole conversion half of the suite fails with an SDK-resolution error that says nothing about
+    /// the test, on any machine whose newest SDK predates file-based apps.
+    /// </remarks>
+    public static void SkipUnlessRunnable()
+    {
+        if (FileBasedApps.UnrunnableReason is { } reason)
+            Assert.Skip($"Cannot build a converted program: {reason}.");
+    }
 }
