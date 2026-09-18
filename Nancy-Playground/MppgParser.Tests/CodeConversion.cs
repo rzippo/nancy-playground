@@ -31,6 +31,26 @@ public class CodeConversion
     }
 
     /// <summary>
+    /// A mandatory break inside what a comment rule would otherwise swallow ends the comment, so the statement after it converts.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConversionKeepsTheStatementAfterAMandatoryBreakInAComment(bool useNancyExpressions)
+    {
+        const string mppg = "# a\u2028x := 1";
+        var declaration = useNancyExpressions ? "RationalExpression x" : "Rational x";
+
+        var legacy = string.Join("\n", Program.ToNancyCode(mppg, useNancyExpressions));
+        var tree = string.Join("\n", Program.ToNancyCode(mppg, useNancyExpressions, useCodeTrees: true));
+
+        Assert.Contains(declaration, legacy);
+        Assert.Contains(declaration, tree);
+        Assert.DoesNotContain("\u2028", legacy);
+        Assert.DoesNotContain("\u2028", tree);
+    }
+
+    /// <summary>
     /// A scalar over a curve converts to the deconvolution of the constant the scalar stands for.
     /// </summary>
     [Theory]
