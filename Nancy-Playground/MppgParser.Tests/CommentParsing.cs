@@ -57,8 +57,29 @@ public class CommentParsing
         ("   > indented", "> indented"),
     ];
 
+    /// <summary>
+    /// Characters a comment may hold that the comment rules do not list, each fed to every comment kind.
+    /// </summary>
+    /// <remarks>
+    /// A no-break space (Zs), a combining accent (Mn), a zero-width space and a soft hyphen (both Cf).
+    /// </remarks>
+    public static readonly string[] CharactersOutsideTheCommentClass =
+    [
+        "\u00A0", // no-break space
+        "\u0301", // combining acute accent
+        "\u200B", // zero-width space
+        "\u00AD", // soft hyphen
+    ];
+
+    public static readonly string[] CommentMarkers = ["#", "//", "%", ">"];
+
+    public static IEnumerable<string> OutOfClassCommentLines =>
+        CommentMarkers
+            .SelectMany(marker => CharactersOutsideTheCommentClass
+                .Select(c => $"{marker} a{c}b"));
+
     public static IEnumerable<object[]> CommentLineTestCases =>
-        CommentLines.ToXUnitTestCases();
+        CommentLines.Concat(OutOfClassCommentLines).ToXUnitTestCases();
 
     public static IEnumerable<object[]> IndentedCommentLineTestCases =>
         IndentedCommentLines.ToXUnitTestCases();
