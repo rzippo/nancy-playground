@@ -73,13 +73,40 @@ public class CommentParsing
 
     public static readonly string[] CommentMarkers = ["#", "//", "%", ">"];
 
+    /// <summary>
+    /// "This is a translated comment test" in a few non-Latin scripts, again in every comment kind.
+    /// </summary>
+    /// <remarks>
+    /// The Hindi and Thai lines carry combining marks; the others are letters alone.
+    /// </remarks>
+    public static readonly string[] NonLatinCommentTexts =
+    [
+        "αυτό είναι ένα μεταφρασμένο σχόλιο δοκιμής", // Greek
+        "это переведённый тестовый комментарий", // Russian
+        "これは翻訳されたテストコメントです", // Japanese
+        "这是一条翻译的测试评论", // Chinese
+        "이것은 번역된 테스트 주석입니다", // Korean
+        "هذا تعليق اختباري مترجم", // Arabic
+        "זו הערת בדיקה מתורגמת", // Hebrew
+        "यह एक अनुवादित परीक्षण टिप्पणी है", // Hindi
+        "นี่คือความคิดเห็นการทดสอบที่แปลแล้ว", // Thai
+    ];
+
     public static IEnumerable<string> OutOfClassCommentLines =>
         CommentMarkers
             .SelectMany(marker => CharactersOutsideTheCommentClass
                 .Select(c => $"{marker} a{c}b"));
 
+    public static IEnumerable<string> NonLatinCommentLines =>
+        NonLatinCommentTexts
+            .SelectMany(text => CommentMarkers
+                .Select(marker => $"{marker} {text}"));
+
     public static IEnumerable<object[]> CommentLineTestCases =>
-        CommentLines.Concat(OutOfClassCommentLines).ToXUnitTestCases();
+        CommentLines
+            .Concat(OutOfClassCommentLines)
+            .Concat(NonLatinCommentLines)
+            .ToXUnitTestCases();
 
     public static IEnumerable<object[]> IndentedCommentLineTestCases =>
         IndentedCommentLines.ToXUnitTestCases();
