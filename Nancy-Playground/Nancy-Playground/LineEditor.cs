@@ -134,7 +134,10 @@ public class LineEditor : ILineReader
 
         const string linePreamble = "> ";
 
-        int renderedLength = 0;
+        // A line wider than the terminal wraps, so the repaint tracks the offset the cursor is at rather
+        // than assuming the whole line is one row.
+        int width = Math.Max(1, _console.Profile.Width);
+        int renderedCursorOffset = 0;
 
         List<string> completionMatches = [];
         int completionIndex = -1;
@@ -347,42 +350,63 @@ public class LineEditor : ILineReader
             }
         }
 
-        // Redraws the whole input line, then puts the cursor back where it belongs.
+        // Repaints the whole input line, clearing the rows it occupied before, then puts the cursor back
+        // where it belongs.
         void Render()
         {
             string text = buffer.ToString();
 
-            RawWrite("\r");
+            // Move to the first row of the previous repaint and clear from there down.
+            var currentRow = Row(renderedCursorOffset);
+            if (currentRow > 0)
+                RawWrite($"\u001b[{currentRow}A");
+            RawWrite("\r\u001b[J");
+
             RawWrite(linePreamble);
             RawWrite(text);
 
-            // Clear any leftover characters from previous render.
-            // Both operands do not count preamble, so diff is coherent.
-            int extra = renderedLength - text.Length;
-            if (extra > 0)
-                RawWrite(new string(' ', extra));
-
-            renderedLength = text.Length;
-
-            SetCursor();
+            var endOffset = linePreamble.Length + text.Length;
+            var targetOffset = linePreamble.Length + cursor;
+            MoveCursor(endOffset, targetOffset);
+            renderedCursorOffset = targetOffset;
+            Flush();
         }
 
-        // Moves the cursor to its current position by redrawing the line up to it.
-        // Rewriting the same characters is visually a no-op, and avoids needing
-        // absolute positioning or ANSI escapes.
+        // Moves the cursor from one offset of the rendered line to another, by row and column.
+        void MoveCursor(int fromOffset, int toOffset)
+        {
+            var fromRow = Row(fromOffset);
+            var toRow = Row(toOffset);
+            if (fromRow > toRow)
+                RawWrite($"\u001b[{fromRow - toRow}A");
+            RawWrite("\r");
+            var toColumn = Col(toOffset);
+            if (toColumn > 0)
+                RawWrite($"\u001b[{toColumn}C");
+        }
+
+        // Moves the cursor to the insertion point without repainting the line.
         void SetCursor()
         {
-            RawWrite("\r");
-            RawWrite(linePreamble);
-            RawWrite(buffer.ToString(0, cursor));
+            var targetOffset = linePreamble.Length + cursor;
+            MoveCursor(renderedCursorOffset, targetOffset);
+            renderedCursorOffset = targetOffset;
             Flush();
         }
 
         void GoToEndOfLine()
         {
-            RawWrite("\r");
-            RawWrite(linePreamble);
-            RawWrite(buffer.ToString());
+            var endOffset = linePreamble.Length + buffer.Length;
+            MoveCursor(renderedCursorOffset, endOffset);
+            renderedCursorOffset = endOffset;
+        }
+
+        int Row(int offset) => Math.DivRem(offset, width, out _);
+
+        int Col(int offset)
+        {
+            Math.DivRem(offset, width, out var remainder);
+            return remainder;
         }
 
         int FindPreviousWordStart(int position)
