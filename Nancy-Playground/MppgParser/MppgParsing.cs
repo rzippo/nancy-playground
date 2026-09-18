@@ -143,6 +143,16 @@ internal readonly record struct MppgParse(
 /// </summary>
 internal static class MppgParsing
 {
+    /// <summary>
+    /// Reads every Unicode mandatory break as LF, so that the grammar's CR/LF newline, the LF-only line
+    /// counting of ANTLR and the source excerpts all agree whatever the source wrote.
+    /// </summary>
+    /// <remarks>
+    /// UAX #14 ends a line at LF, CR, CRLF, VT, FF, NEL, LS and PS.
+    /// </remarks>
+    public static string NormalizeLineEndings(string text)
+        => text.ReplaceLineEndings("\n").Replace('\v', '\n');
+
     /// <param name="text">The input to parse.</param>
     /// <param name="recovery">What to do at the first error.</param>
     /// <param name="syntaxVersion">The version to lex with, or null to take the one the input declares.</param>
@@ -163,7 +173,7 @@ internal static class MppgParsing
     {
         var errors = new List<SyntaxErrorInfo>();
 
-        var inputStream = CharStreams.fromString(text);
+        var inputStream = CharStreams.fromString(NormalizeLineEndings(text));
         var lexer = new Unipi.MppgParser.Grammar.MppgLexer(inputStream);
         if (syntaxVersion is { } version)
         {

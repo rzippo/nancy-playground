@@ -100,6 +100,10 @@ public record class Program
     /// </summary>
     public static Program FromText(string text, SyntaxVersion? syntaxVersion, bool force = false)
     {
+        // normalized here as well as in the parse, so the text the program carries and the text it was read
+        // from are the same: convert and export write it back out.
+        text = MppgParsing.NormalizeLineEndings(text);
+
         var parse = MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force);
 
         var context = parse.Parser.program();
