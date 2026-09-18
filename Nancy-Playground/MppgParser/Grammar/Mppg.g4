@@ -8,6 +8,10 @@ grammar Mppg;
     private int _syntaxVersionMinor = Unipi.Nancy.Playground.MppgParser.SyntaxVersion.Latest.Minor;
     private bool _versionDirectiveApplied = false;
 
+    // The index of the last character of the last line break consumed, or -1 before the first.
+    // IsAtStartOfLine reads back only to it, rather than over the whole input, which would be quadratic.
+    private int _lastLineBreakCharIndex = -1;
+
     public (int Major, int Minor) SyntaxVersion => (_syntaxVersionMajor, _syntaxVersionMinor);
 
     /// Programmatically sets the syntax version, locking out any '#!syntax version' directive the
@@ -53,6 +57,25 @@ grammar Mppg;
 
         var before = ((ICharStream)InputStream)
             .GetText(Antlr4.Runtime.Misc.Interval.Of(0, TokenStartCharIndex - 1));
+
+        foreach (var c in before)
+        {
+            if (c != ' ' && c != '\t')
+                return false;
+        }
+        return true;
+    }
+
+    /// True if nothing but spaces and tabs comes between the token being matched and the line break before it, i.e. it opens its line.
+    /// A '>' opens a comment there, and is the assertion operator anywhere else.
+    private bool IsAtStartOfLine()
+    {
+        var lineStart = _lastLineBreakCharIndex + 1;
+        if (lineStart >= TokenStartCharIndex)
+            return true;
+
+        var before = ((ICharStream)InputStream)
+            .GetText(Antlr4.Runtime.Misc.Interval.Of(lineStart, TokenStartCharIndex - 1));
 
         foreach (var c in before)
         {
@@ -554,7 +577,8 @@ grammar Mppg;
 }
 
 // lexer rules
-NEW_LINE : [\r\n]+;
+// The line breaks are tracked so that IsAtStartOfLine reads back to the start of the current line only.
+NEW_LINE : [\r\n]+ { _lastLineBreakCharIndex = TokenStartCharIndex + Text.Length - 1; };
 WHITE_SPACE : [ \t]+ -> skip;
 
 NUMBER_ABS_LITERAL : INTEGER_LITERAL | DECIMAL_NUMBER_ABS_LITERAL | INFINITE_NUMBER_ABS_LITERAL;
@@ -574,9 +598,10 @@ DIV_SIGN: '/';
 // A legacy RTaW operator, which their 1.5.0 removed: kept for older scripts, but not part of the 1.0 baseline.
 DIV_OP: 'div' {IsVersion1_1OrLater()}?;
 STRING_LITERAL : '"' ~([\r\n"])*? '"';
-VERSION_DIRECTIVE_START: '#!syntax' [\p{L}\p{Nd}\p{P}\p{S} \t]* { TryApplyVersionDirective(Text); };
-DIRECTIVE_START: '#!' [\p{L}\p{Nd}\p{P}\p{S} \t]*;
-INLINABLE_COMMENT: ('//'|'%'|'#') [\p{L}\p{Nd}\p{P}\p{S} \t]*;
+VERSION_DIRECTIVE_START: '#!syntax' ~[\r\n]* { TryApplyVersionDirective(Text); };
+DIRECTIVE_START: '#!' ~[\r\n]*;
+// A comment runs to the end of its line, whatever it holds.
+INLINABLE_COMMENT: ('//'|'%'|'#') ~[\r\n]*;
 
 // Keywords introduced after version 1.0.
 // Each is a keyword only from the version that introduced it, and lexes as IDENTIFIER before that.
@@ -611,6 +636,11 @@ NNLOWNONDECCLOSURE : 'nnlownondecclosure' {IsVersion1_4OrLater()}?;
 
 IDENTIFIER : [a-zA-Z_][a-zA-Z_0-9]*;
 
+// '>' opens a comment only where it opens a line, since it is otherwise the assertion comparison operator.
+// The body is consumed whole, to the end of the line, as INLINABLE_COMMENT's is.
+// A lone '>' still lexes as the assertion operator, which the comment rule accepts on its own.
+GT_LINE_COMMENT: {IsAtStartOfLine()}? '>' ~[\r\n]*;
+
 // Parser rules
 
 // Entry point for parsing a self-contained script
@@ -642,8 +672,8 @@ expressionCommand : expression;
 expression : {ExpressionSegmentContainsFunction(1)}? functionExpression | numberExpression;
 comment
     : INLINABLE_COMMENT
-    // less precise that INLINABLE_COMMENT, but could not figure out a better way
-    | '>' (~NEW_LINE)*?;
+    | GT_LINE_COMMENT
+    | '>';
 inlineComment: INLINABLE_COMMENT;
 empty: ;
 

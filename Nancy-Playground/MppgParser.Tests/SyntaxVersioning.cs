@@ -886,9 +886,14 @@ public class SyntaxVersioning
 
         Assert.NotEmpty(gatedRules);
 
-        var missing = gatedRules
-            .Where(rule => KeywordOfLexerRule(rule) is not { } keyword
-                           || !VersionedKeywords.IntroducedIn.ContainsKey(keyword))
+        var gatedKeywords = gatedRules
+            .Select(rule => (rule, keyword: KeywordOfLexerRule(rule)))
+            .Where(candidate => candidate.keyword is not null)
+            .ToList();
+
+        var missing = gatedKeywords
+            .Where(candidate => !VersionedKeywords.IntroducedIn.ContainsKey(candidate.keyword!))
+            .Select(candidate => candidate.rule)
             .ToList();
 
         Assert.True(
