@@ -39,6 +39,48 @@ public class InteractiveLineEditorTests
         Assert.Equal(typed, result);
     }
 
+    /// <summary>
+    /// A line wider than the terminal wraps across rows and is drawn once, so the screen holds the prompt
+    /// and the line, and not a copy of it for every keystroke.
+    /// </summary>
+    [Fact]
+    public void ReadLine_ALineWiderThanTheTerminalIsNotDrawnOnEveryKeystroke()
+    {
+        const int width = 80;
+        var line = new string('x', 200);
+
+        var testConsole = new TestConsole();
+        testConsole.Input.PushTypedLine(line);
+
+        var editor = new LineEditor(console: testConsole);
+        editor.ReadLine();
+
+        var screen = new TerminalScreen(width, 24);
+        screen.Feed(testConsole.Output);
+
+        Assert.Equal($"> {line}", string.Concat(screen.Rows));
+    }
+
+    [Fact]
+    public void ScratchLive()
+    {
+        var c = new TestConsole();
+        c.Profile.Width = 20;
+        try
+        {
+            c.Live(new Text("> " + new string('x', 50))).Start(ctx =>
+            {
+                ctx.Refresh();
+            });
+            var o = c.Output.Replace("\r", "<CR>").Replace("\n", "<LF>").Replace("\u001b", "<ESC>");
+            System.IO.File.WriteAllText("/tmp/opencode/live.txt", "OK OUTPUT=[" + o + "]");
+        }
+        catch (Exception ex)
+        {
+            System.IO.File.WriteAllText("/tmp/opencode/live.txt", "EX " + ex.GetType().Name + ": " + ex.Message);
+        }
+    }
+
     [Fact]
     public void ReadLine_MultipleLines_EachReturnsCorrectText()
     {
