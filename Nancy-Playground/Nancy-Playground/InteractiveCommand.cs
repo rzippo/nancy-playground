@@ -19,6 +19,15 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
     private IAnsiConsole Console { get; } = AnsiConsole.Console;
 
     /// <summary>
+    /// The cursor and navigation behaviour of the interactive editor.
+    /// </summary>
+    /// <remarks>
+    /// Every alternative is implemented and covered, and which one to ship is still open, so this picks
+    /// the shell's behaviour, which is what the editor did before the choice existed.
+    /// </remarks>
+    private static readonly LineEditorNavigation Navigation = new();
+
+    /// <summary>
     /// Whether an error is reported with what the parser said, taken from the settings of the session
     /// so that the commands it runs report the same way.
     /// </summary>
@@ -135,7 +144,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
 
         ILineReader lineEditor = useLineInput
             ? new PipedLineReader(LineInputSource)
-            : new LineEditor(KeywordsForVersion(programContext.SyntaxVersion), ContextualKeywords(), Console);
+            : new LineEditor(KeywordsForVersion(programContext.SyntaxVersion), ContextualKeywords(), Console, Navigation);
         var totalComputationTime = TimeSpan.Zero;
 
         // CLI welcome message

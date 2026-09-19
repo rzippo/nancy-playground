@@ -34,11 +34,17 @@ public class LineEditor : ILineReader
     private readonly List<string> _sessionKeywords = [];
 
     /// <summary>
+    /// The cursor and navigation behaviour chosen for this editor.
+    /// </summary>
+    private readonly LineEditorNavigation _navigation;
+
+    /// <summary>
     /// An editor with no keyword to complete, writing to <paramref name="console"/> or to the default one.
     /// </summary>
-    public LineEditor(IAnsiConsole? console = null)
+    public LineEditor(IAnsiConsole? console = null, LineEditorNavigation? navigation = null)
     {
         _console = console ?? AnsiConsole.Console;
+        _navigation = navigation ?? new LineEditorNavigation();
     }
 
     /// <summary>
@@ -47,9 +53,11 @@ public class LineEditor : ILineReader
     public LineEditor(
         IEnumerable<string> keywords,
         IEnumerable<ContextualKeywords>? contextualKeywords = null,
-        IAnsiConsole? console = null)
+        IAnsiConsole? console = null,
+        LineEditorNavigation? navigation = null)
     {
         _console = console ?? AnsiConsole.Console;
+        _navigation = navigation ?? new LineEditorNavigation();
         _keywords.AddRange(keywords.Distinct());
         if (contextualKeywords != null)
             _contextualKeywords.AddRange(contextualKeywords.Distinct());
@@ -138,6 +146,7 @@ public class LineEditor : ILineReader
         // than assuming the whole line is one row.
         int width = Math.Max(1, _console.Profile.Width);
         int renderedCursorOffset = 0;
+        bool previousKeyWasEscape = false;
 
         List<string> completionMatches = [];
         int completionIndex = -1;
@@ -163,6 +172,9 @@ public class LineEditor : ILineReader
 
             var keyInfo = nullableKey.Value;
 
+            var wasEscape = previousKeyWasEscape;
+            previousKeyWasEscape = keyInfo.Key == ConsoleKey.Escape;
+
             bool ctrl = (keyInfo.Modifiers & ConsoleModifiers.Control) != 0;
             bool isTab = keyInfo.Key == ConsoleKey.Tab;
 
@@ -174,6 +186,15 @@ public class LineEditor : ILineReader
 
             switch (keyInfo.Key)
             {
+                case ConsoleKey.Escape:
+                    if (_navigation.Escape == EscapeBehavior.ClearLineOnDoubleEscape && wasEscape)
+                    {
+                        buffer.Clear();
+                        cursor = 0;
+                        Render();
+                    }
+                    break;
+
                 case ConsoleKey.Enter:
                     GoToEndOfLine();
                     RawWrite(Environment.NewLine);
@@ -247,48 +268,37 @@ public class LineEditor : ILineReader
                     break;
 
                 case ConsoleKey.Home:
-                    cursor = 0;
+                    cursor = _navigation.HomeEnd == HomeEndBehavior.Visual ? VisualHome(cursor) : 0;
                     SetCursor();
                     break;
 
                 case ConsoleKey.End:
-                    cursor = buffer.Length;
+                    cursor = _navigation.HomeEnd == HomeEndBehavior.Visual ? VisualEnd(cursor) : buffer.Length;
                     SetCursor();
                     break;
 
                 case ConsoleKey.UpArrow:
-                    if (_history.Count > 0)
+                    if (_navigation.UpDown == UpDownBehavior.History)
+                        RecallPreviousHistory();
+                    else if (Row(linePreamble.Length + cursor) > 0)
                     {
-                        if (_historyIndex > 0)
-                            _historyIndex--;
-                        else
-                            _historyIndex = 0;
-
-                        buffer.Clear();
-                        buffer.Append(_history[_historyIndex]);
-                        cursor = buffer.Length;
-                        Render();
+                        cursor = VisualUp(cursor);
+                        SetCursor();
                     }
+                    else if (_navigation.UpDown == UpDownBehavior.VisualRowsThenHistory)
+                        RecallPreviousHistory();
                     break;
 
                 case ConsoleKey.DownArrow:
-                    if (_history.Count > 0)
+                    if (_navigation.UpDown == UpDownBehavior.History)
+                        RecallNextHistory();
+                    else if (Row(linePreamble.Length + cursor) < LastRow())
                     {
-                        if (_historyIndex < _history.Count - 1)
-                        {
-                            _historyIndex++;
-                            buffer.Clear();
-                            buffer.Append(_history[_historyIndex]);
-                        }
-                        else
-                        {
-                            _historyIndex = _history.Count;
-                            buffer.Clear();
-                        }
-
-                        cursor = buffer.Length;
-                        Render();
+                        cursor = VisualDown(cursor);
+                        SetCursor();
                     }
+                    else if (_navigation.UpDown == UpDownBehavior.VisualRowsThenHistory)
+                        RecallNextHistory();
                     break;
 
                 case ConsoleKey.Tab:
@@ -379,6 +389,8 @@ public class LineEditor : ILineReader
             var toRow = Row(toOffset);
             if (fromRow > toRow)
                 RawWrite($"\u001b[{fromRow - toRow}A");
+            else if (toRow > fromRow)
+                RawWrite($"\u001b[{toRow - fromRow}B");
             RawWrite("\r");
             var toColumn = Col(toOffset);
             if (toColumn > 0)
@@ -407,6 +419,72 @@ public class LineEditor : ILineReader
         {
             Math.DivRem(offset, width, out var remainder);
             return remainder;
+        }
+
+        int LastRow() => Row(linePreamble.Length + buffer.Length);
+
+        int VisualHome(int cursor)
+        {
+            var rendered = linePreamble.Length + cursor;
+            var start = Math.Max(0, Row(rendered) * width - linePreamble.Length);
+            return cursor > start ? start : 0;
+        }
+
+        int VisualEnd(int cursor)
+        {
+            var rendered = linePreamble.Length + cursor;
+            var row = Row(rendered);
+            var end = row == LastRow()
+                ? buffer.Length
+                : Math.Max(0, (row + 1) * width - 1 - linePreamble.Length);
+            return cursor < end ? end : buffer.Length;
+        }
+
+        int VisualUp(int cursor)
+        {
+            var rendered = linePreamble.Length + cursor;
+            var target = (Row(rendered) - 1) * width + Col(rendered);
+            return Math.Clamp(target - linePreamble.Length, 0, buffer.Length);
+        }
+
+        int VisualDown(int cursor)
+        {
+            var rendered = linePreamble.Length + cursor;
+            var target = (Row(rendered) + 1) * width + Col(rendered);
+            return Math.Clamp(target - linePreamble.Length, 0, buffer.Length);
+        }
+
+        void RecallPreviousHistory()
+        {
+            if (_history.Count == 0)
+                return;
+
+            _historyIndex = _historyIndex > 0 ? _historyIndex - 1 : 0;
+            buffer.Clear();
+            buffer.Append(_history[_historyIndex]);
+            cursor = buffer.Length;
+            Render();
+        }
+
+        void RecallNextHistory()
+        {
+            if (_history.Count == 0)
+                return;
+
+            if (_historyIndex < _history.Count - 1)
+            {
+                _historyIndex++;
+                buffer.Clear();
+                buffer.Append(_history[_historyIndex]);
+            }
+            else
+            {
+                _historyIndex = _history.Count;
+                buffer.Clear();
+            }
+
+            cursor = buffer.Length;
+            Render();
         }
 
         int FindPreviousWordStart(int position)
