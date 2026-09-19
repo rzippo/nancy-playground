@@ -40,6 +40,16 @@ internal sealed class TerminalScreen
     /// </summary>
     public IReadOnlyList<string> Rows => _rows.Select(row => new string(row).TrimEnd()).ToList();
 
+    /// <summary>
+    /// The row the cursor is on, counted from zero.
+    /// </summary>
+    public int CursorRow => _row;
+
+    /// <summary>
+    /// The column the cursor is on, counted from zero.
+    /// </summary>
+    public int CursorColumn => _col;
+
     private char[] Blank()
     {
         var row = new char[_width];

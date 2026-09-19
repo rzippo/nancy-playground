@@ -95,4 +95,35 @@ public class TerminalScreenTests
 
         Assert.Equal(["", "", ""], screen.Rows);
     }
+
+    [Fact]
+    public void TheCursorStartsAtTheOrigin()
+    {
+        var screen = new TerminalScreen(10, 3);
+
+        Assert.Equal(0, screen.CursorRow);
+        Assert.Equal(0, screen.CursorColumn);
+    }
+
+    [Fact]
+    public void TheCursorFollowsWrittenCharacters()
+    {
+        var screen = new TerminalScreen(10, 3);
+
+        screen.Feed("abc");
+
+        Assert.Equal(0, screen.CursorRow);
+        Assert.Equal(3, screen.CursorColumn);
+    }
+
+    [Fact]
+    public void TheCursorFollowsCarriageReturnAndControlSequences()
+    {
+        var screen = new TerminalScreen(10, 3);
+
+        screen.Feed("abc\r\u001b[2C\u001b[1B");
+
+        Assert.Equal(1, screen.CursorRow);
+        Assert.Equal(2, screen.CursorColumn);
+    }
 }
