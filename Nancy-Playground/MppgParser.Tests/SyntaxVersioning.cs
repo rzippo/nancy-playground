@@ -856,65 +856,45 @@ public class SyntaxVersioning
         Assert.All(program.Errors, error => Assert.Null(error.Hint));
     }
 
-    [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void VersionedKeywordIsAKeywordOfTheGrammar(string keyword)
-    {
-        // guards against a stale or misspelled entry, which would silently gate nothing
-        Assert.True(
-            KeywordLexing.KeywordTokenTypes().ContainsKey(keyword),
-            $"'{keyword}' is listed in VersionedKeywords.IntroducedIn but is not a keyword of the grammar.");
-    }
-
+    // The gating is written as predicates on the lexer rules of Mppg.g4, which ANTLR compiles in a way
+    // that hides which literal each one is about. The question the guard actually cares about is asked
+    // by behaviour instead: an identifier-shaped literal is gated exactly when lexing it differs between
+    // the first version and the latest, and it is introduced exactly at the first version that makes it
+    // lex otherwise. That needs no exception, and it does not care how the gating is written.
     [Fact]
-    public void EveryVersionGatedLexerRuleHasAKeywordEntry()
+    public void VersionGatedKeywords_AreExactlyTheListedOnes()
     {
-        // A keyword is gated by a semantic predicate on its lexer rule, of [Parr13] §15.7, for which ANTLR generates a <RULE>_sempred method.
-        // Every such keyword must also be listed in VersionedKeywords.IntroducedIn, or the tests above would silently not cover it.
-        const string suffix = "_sempred";
-        var lexerType = typeof(Unipi.MppgParser.Grammar.MppgLexer);
+        var gated = KeywordLexing.VocabularyLiterals()
+            .Distinct(StringComparer.Ordinal)
+            .Select(keyword => (keyword, introducedIn: LexedIntroducedIn(keyword)))
+            .Where(entry => entry.introducedIn is not null)
+            .ToDictionary(
+                entry => entry.keyword,
+                entry => entry.introducedIn!.Value,
+                StringComparer.Ordinal);
 
-        var gatedRules = lexerType
-            .GetMethods(System.Reflection.BindingFlags.Instance
-                        | System.Reflection.BindingFlags.NonPublic
-                        | System.Reflection.BindingFlags.Public)
-            .Select(method => method.Name)
-            .Where(name => name.EndsWith(suffix, StringComparison.Ordinal))
-            .Select(name => name[..^suffix.Length])
-            .Distinct()
-            .ToList();
+        Assert.Equal(
+            VersionedKeywords.IntroducedIn.Keys.OrderBy(keyword => keyword, StringComparer.Ordinal),
+            gated.Keys.OrderBy(keyword => keyword, StringComparer.Ordinal));
 
-        Assert.NotEmpty(gatedRules);
-
-        var gatedKeywords = gatedRules
-            .Select(rule => (rule, keyword: KeywordOfLexerRule(rule)))
-            .Where(candidate => candidate.keyword is not null)
-            .ToList();
-
-        var missing = gatedKeywords
-            .Where(candidate => !VersionedKeywords.IntroducedIn.ContainsKey(candidate.keyword!))
-            .Select(candidate => candidate.rule)
-            .ToList();
-
-        Assert.True(
-            missing.Count == 0,
-            $"The lexer rule(s) {string.Join(", ", missing)} are gated by syntax version, but the keyword "
-            + "they match is not listed in VersionedKeywords.IntroducedIn. Add it, so that the version "
-            + "tests cover it and scripts declaring an earlier version keep using the name as a variable.");
+        Assert.All(gated, entry =>
+            Assert.Equal(entry.Value, VersionedKeywords.IntroducedIn[entry.Key]));
     }
 
     /// <summary>
-    /// The keyword a lexer rule matches, or null if it does not match a single literal.
+    /// The first version at which <paramref name="keyword"/> lexes other than it does at the first version,
+    /// or null if it lexes the same under every version.
     /// </summary>
-    private static string? KeywordOfLexerRule(string ruleName)
+    private static SyntaxVersion? LexedIntroducedIn(string keyword)
     {
-        var tokenTypeField = typeof(Unipi.MppgParser.Grammar.MppgLexer)
-            .GetField(ruleName, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-        if (tokenTypeField?.GetRawConstantValue() is not int tokenType)
-            return null;
+        var asName = KeywordLexing.LexAsSingleToken(keyword, SyntaxVersion.V1_0);
+        foreach (var version in SyntaxVersion.All)
+        {
+            if (KeywordLexing.LexAsSingleToken(keyword, version) != asName)
+                return version;
+        }
 
-        var literal = Unipi.MppgParser.Grammar.MppgLexer.DefaultVocabulary.GetLiteralName(tokenType);
-        return literal is null || literal.Length < 2 ? null : literal[1..^1];
+        return null;
     }
     // Prediction results are cached in a DFA, of [Parr13] §13.1, and the generated lexer holds the array of them in a static field, so every lexer of the process shares it.
     // The version is read by a predicate, and ANTLR does not cache a state it reached by traversing one, so the gating is never answered from that shared cache, which PredicateIsEvaluatedOnEveryLex pins.

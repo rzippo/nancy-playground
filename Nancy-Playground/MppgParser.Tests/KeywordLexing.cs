@@ -8,40 +8,40 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 /// </summary>
 public static class KeywordLexing
 {
-    private static Dictionary<string, int>? _keywordTokenTypes;
-
     /// <summary>
-    /// Token type of each keyword in <see cref="VersionedKeywords.IntroducedIn"/>, obtained by lexing the
-    /// keyword itself. Entries that do not lex as a keyword are left out.
+    /// The identifier-shaped literals of the lexer's vocabulary.
     /// </summary>
     /// <remarks>
-    /// Resolved this way, rather than from hardcoded token numbers, because numbering shifts whenever the
-    /// grammar changes.
+    /// Read from the grammar's vocabulary rather than from <see cref="VersionedKeywords.IntroducedIn"/>,
+    /// which would be circular: a keyword the list is missing is exactly one of these, and enumerating
+    /// from the list could never reveal it. Only identifier-shaped literals are of interest, a name being
+    /// the only use a program can put a keyword to in place of the construct it spells.
     /// </remarks>
-    public static Dictionary<string, int> KeywordTokenTypes()
+    public static IEnumerable<string> VocabularyLiterals()
     {
-        if (_keywordTokenTypes is not null)
-            return _keywordTokenTypes;
-
-        var map = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var keyword in VersionedKeywords.IntroducedIn.Keys)
+        var vocabulary = (Vocabulary)Unipi.MppgParser.Grammar.MppgLexer.DefaultVocabulary;
+        for (var tokenType = 1; tokenType <= vocabulary.getMaxTokenType(); tokenType++)
         {
-            var tokenType = LexAsSingleToken(keyword);
-            if (tokenType is not null && tokenType != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER)
-                map[keyword] = tokenType.Value;
-        }
+            if (vocabulary.GetLiteralName(tokenType) is not { Length: >= 2 } literal
+                || literal[0] != '\''
+                || literal[^1] != '\'')
+                continue;
 
-        _keywordTokenTypes = map;
-        return map;
+            var text = literal[1..^1];
+            if (IsIdentifierShaped(text))
+                yield return text;
+        }
     }
 
     /// <summary>
-    /// Type of the single token <paramref name="text"/> lexes to, or null if it does not lex to exactly one.
+    /// Type of the single token <paramref name="text"/> lexes to under <paramref name="version"/>, or null
+    /// if it does not lex to exactly one.
     /// </summary>
-    private static int? LexAsSingleToken(string text)
+    public static int? LexAsSingleToken(string text, SyntaxVersion version)
     {
         var lexer = new Unipi.MppgParser.Grammar.MppgLexer(CharStreams.fromString(text));
         lexer.RemoveErrorListeners();
+        lexer.SetSyntaxVersion(version.Major, version.Minor);
 
         var token = lexer.NextToken();
         if (token.Type == TokenConstants.EOF || token.StopIndex != text.Length - 1)
@@ -49,4 +49,24 @@ public static class KeywordLexing
 
         return token.Type;
     }
+
+    private static bool IsIdentifierShaped(string text)
+    {
+        if (text.Length == 0 || !IsIdentifierStart(text[0]))
+            return false;
+
+        for (var i = 1; i < text.Length; i++)
+        {
+            if (!IsIdentifierPart(text[i]))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool IsIdentifierStart(char c) =>
+        c == '_' || c is >= 'a' and <= 'z' || c is >= 'A' and <= 'Z';
+
+    private static bool IsIdentifierPart(char c) =>
+        IsIdentifierStart(c) || c is >= '0' and <= '9';
 }

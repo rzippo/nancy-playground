@@ -33,6 +33,8 @@ public static class VersionedKeywordExceptionExtensions
 /// The gating itself is defined by the predicated lexer rules of Mppg.g4, which this list mirrors,
 /// so that a program using one of these names as a variable can be told why it no longer parses.
 /// Adding a gated keyword to the grammar without listing it here fails a test of MppgParser.Tests.
+/// Kept by hand on purpose: a parse reads the grammar's predicates, and this list is consulted only
+/// for the error hints and the interactive keyword completion.
 /// </remarks>
 public static class VersionedKeywords
 {
