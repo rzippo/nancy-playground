@@ -377,15 +377,14 @@ public class LineEditor : ILineReader
 
             var endOffset = linePreamble.Length + text.Length;
             var targetOffset = linePreamble.Length + cursor;
-            MoveCursor(endOffset, targetOffset);
+            MoveCursor(RowAfterWriting(endOffset), targetOffset);
             renderedCursorOffset = targetOffset;
             Flush();
         }
 
-        // Moves the cursor from one offset of the rendered line to another, by row and column.
-        void MoveCursor(int fromOffset, int toOffset)
+        // Moves the cursor from the row it is on to an offset of the rendered line, by row and column.
+        void MoveCursor(int fromRow, int toOffset)
         {
-            var fromRow = Row(fromOffset);
             var toRow = Row(toOffset);
             if (fromRow > toRow)
                 RawWrite($"\u001b[{fromRow - toRow}A");
@@ -401,7 +400,7 @@ public class LineEditor : ILineReader
         void SetCursor()
         {
             var targetOffset = linePreamble.Length + cursor;
-            MoveCursor(renderedCursorOffset, targetOffset);
+            MoveCursor(Row(renderedCursorOffset), targetOffset);
             renderedCursorOffset = targetOffset;
             Flush();
         }
@@ -409,11 +408,18 @@ public class LineEditor : ILineReader
         void GoToEndOfLine()
         {
             var endOffset = linePreamble.Length + buffer.Length;
-            MoveCursor(renderedCursorOffset, endOffset);
+            MoveCursor(Row(renderedCursorOffset), endOffset);
             renderedCursorOffset = endOffset;
         }
 
         int Row(int offset) => Math.DivRem(offset, width, out _);
+
+        // The row the cursor is left on by writing that many characters from the start of the line.
+        // A write that fills a row exactly leaves it in that row's last column, the wrap pending until
+        // the next character, so it is the row the last character landed in and not the one after it.
+        // Every other position here is reached through MoveCursor, which ends with a carriage return and
+        // so settles the cursor on a real column, which is why only this one needs saying.
+        int RowAfterWriting(int offset) => offset == 0 ? 0 : Row(offset - 1);
 
         int Col(int offset)
         {

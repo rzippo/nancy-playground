@@ -50,6 +50,7 @@ public class InteractiveLineEditorTests
         var line = new string('x', 200);
 
         var testConsole = new TestConsole();
+        testConsole.Profile.Width = width;
         testConsole.Input.PushTypedLine(line);
 
         var editor = new LineEditor(console: testConsole);
@@ -59,26 +60,6 @@ public class InteractiveLineEditorTests
         screen.Feed(testConsole.Output);
 
         Assert.Equal($"> {line}", string.Concat(screen.Rows));
-    }
-
-    [Fact]
-    public void ScratchLive()
-    {
-        var c = new TestConsole();
-        c.Profile.Width = 20;
-        try
-        {
-            c.Live(new Text("> " + new string('x', 50))).Start(ctx =>
-            {
-                ctx.Refresh();
-            });
-            var o = c.Output.Replace("\r", "<CR>").Replace("\n", "<LF>").Replace("\u001b", "<ESC>");
-            System.IO.File.WriteAllText("/tmp/opencode/live.txt", "OK OUTPUT=[" + o + "]");
-        }
-        catch (Exception ex)
-        {
-            System.IO.File.WriteAllText("/tmp/opencode/live.txt", "EX " + ex.GetType().Name + ": " + ex.Message);
-        }
     }
 
     [Fact]

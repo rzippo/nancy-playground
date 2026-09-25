@@ -10,6 +10,8 @@ namespace Unipi.Nancy.Playground.Cli.Tests;
 /// <remarks>
 /// The line editor repaints with control sequences, which are invisible in the raw output and only become
 /// visible once a terminal has applied them.
+/// What it does with a sequence is checked against a terminal by <c>TerminalScreenOracleTests</c>, the
+/// deferred wrap at the right margin being the rule a model of a terminal most easily gets wrong.
 /// </remarks>
 internal sealed class TerminalScreen
 {
@@ -46,7 +48,7 @@ internal sealed class TerminalScreen
     public int CursorRow => _row;
 
     /// <summary>
-    /// The column the cursor is on, counted from zero.
+    /// The column the cursor is on, counted from zero, which is the width when a wrap is pending.
     /// </summary>
     public int CursorColumn => _col;
 
@@ -113,13 +115,13 @@ internal sealed class TerminalScreen
         if (ch < ' ')
             return;
 
+        // the wrap is deferred: filling a row leaves the cursor in its last column, with the wrap
+        // pending, and it is this next character that carries it out
+        if (_col >= _width)
+            NewLine();
+
         _rows[_row][_col] = ch;
         _col++;
-        if (_col >= _width)
-        {
-            _col = 0;
-            NewLine();
-        }
     }
 
     private void ApplyControlSequence(string parameters, char final)
@@ -132,15 +134,18 @@ internal sealed class TerminalScreen
         {
             case 'A':
                 _row = Math.Max(0, _row - Math.Max(1, n));
+                ResolvePendingWrap();
                 break;
             case 'B':
                 _row = Math.Min(_height - 1, _row + Math.Max(1, n));
+                ResolvePendingWrap();
                 break;
             case 'C':
                 _col = Math.Min(_width - 1, _col + Math.Max(1, n));
                 break;
             case 'D':
                 _col = Math.Max(0, _col - Math.Max(1, n));
+                ResolvePendingWrap();
                 break;
             case 'J':
                 if (n == 2)
@@ -173,6 +178,13 @@ internal sealed class TerminalScreen
         for (var c = _col; c < _width; c++)
             _rows[_row][c] = ' ';
     }
+
+    /// <summary>
+    /// Moving the cursor cancels a pending wrap, leaving it in the last column of the row it is on rather
+    /// than carrying it to the next one.
+    /// </summary>
+    private void ResolvePendingWrap()
+        => _col = Math.Min(_col, _width - 1);
 
     private void NewLine()
     {
