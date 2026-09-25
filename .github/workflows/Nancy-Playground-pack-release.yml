@@ -30,6 +30,19 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Setup java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The generated lexer and parser are checked in. Regenerate them and compare, so that a grammar
+      # edit that was not followed by a run of the generator fails here rather than being released.
+      - name: Check the generated parser matches the grammar
+        run: |
+          pwsh -NoProfile -File Nancy-Playground/MppgParser/Grammar/regen-grammar.ps1
+          git diff --exit-code -- Nancy-Playground/MppgParser/Grammar
+
       - name: Refuse to release a commit that is not on master
         run: |
           git fetch origin master

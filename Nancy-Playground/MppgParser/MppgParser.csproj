@@ -43,4 +43,11 @@
         </ItemGroup>
     </Target>
 
+    <!-- Regenerates the checked-in lexer and parser from Grammar/Mppg.g4. Kept out of the build, which
+         needs the SDK alone; run `dotnet build -t:RegenerateGrammar` after editing the grammar, and
+         commit what it writes. CI runs the same script and fails on any difference. -->
+    <Target Name="RegenerateGrammar">
+        <Exec Command="pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/Grammar/regen-grammar.ps1&quot;" />
+    </Target>
+
 </Project>
