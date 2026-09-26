@@ -69,6 +69,8 @@ public class LineTerminators
     [MemberData(nameof(MandatoryBreakTestCases))]
     public void TheProgramTextIsNormalizedToLf(string name, string terminator)
     {
+        // the cases name the break for the tests that report it; this one reads the terminator alone
+        _ = name;
         var program = Program.FromText($"a := 1{terminator}b := 2");
 
         Assert.Equal("a := 1\nb := 2", program.Text);

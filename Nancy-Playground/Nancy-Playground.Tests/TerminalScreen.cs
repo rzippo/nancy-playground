@@ -1,5 +1,7 @@
 using System.Text;
 
+#pragma warning disable NANCY0005 // Terminal geometry is whole columns and rows; integer division is meant here.
+
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
 /// <summary>
