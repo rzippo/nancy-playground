@@ -682,7 +682,7 @@ comment
     | GT_LINE_COMMENT
     | '>';
 inlineComment: INLINABLE_COMMENT;
-empty: ;
+empty: {TokenStream.LA(1) != INLINABLE_COMMENT}? ;
 
 // Functions
 functionExpression
