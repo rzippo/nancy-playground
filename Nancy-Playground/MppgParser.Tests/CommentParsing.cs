@@ -1,4 +1,7 @@
+using Antlr4.Runtime;
 using Unipi.Nancy.Playground.MppgParser.Statements;
+using GrammarMppgLexer = Unipi.MppgParser.Grammar.MppgLexer;
+using GrammarMppgParser = Unipi.MppgParser.Grammar.MppgParser;
 
 namespace Unipi.Nancy.Playground.MppgParser.Tests;
 
@@ -129,5 +132,73 @@ public class CommentParsing
         Assert.IsAssignableFrom<Comment>(statement);
         var comment = (Comment)statement;
         Assert.Equal(expectedText, comment.Text);
+    }
+
+    /// <summary>
+    /// Script comment lines paired with their text after indentation is removed.
+    /// </summary>
+    public static IEnumerable<object[]> ScriptCommentLineTestCases =>
+        new List<(string commentLine, string expectedText)>
+        {
+            ("# c", "# c"), ("// c", "// c"), ("% c", "% c"),
+            ("#", "#"), ("//", "//"), ("%", "%"), ("##", "##"), ("// c # d", "// c # d"),
+            ("   # c", "# c"), ("\t// c", "// c"),
+        }.ToXUnitTestCases();
+
+    [Theory]
+    [MemberData(nameof(ScriptCommentLineTestCases))]
+    public void ACommentLineOfAScriptIsAComment(string commentLine, string expectedText)
+    {
+        foreach (var lineBreak in new[] { "\n", "\r\n" })
+        {
+            foreach (var text in new[]
+                     {
+                         $"x := 1{lineBreak}{commentLine}{lineBreak}y := 2",
+                         $"#!syntax version 1.3{lineBreak}{commentLine}",
+                         $"x := 1{lineBreak}{commentLine}",
+                     })
+            {
+                var program = Program.FromText(text);
+
+                Assert.Empty(program.Errors);
+                var comment = Assert.IsType<Comment>(program.Statements.Single(statement => statement.Line == 2));
+                Assert.Equal(expectedText, comment.Text);
+                Assert.Empty(comment.InlineComment);
+            }
+        }
+    }
+
+    /// <summary>Supplies lines containing only spaces or tabs.</summary>
+    public static TheoryData<string> BlankLines => new() { "   ", "\t" };
+
+    [Theory]
+    [MemberData(nameof(BlankLines))]
+    public void ABlankLineOfAScriptIsAnEmptyStatement(string blankLine)
+    {
+        var program = Program.FromText($"x := 1\n{blankLine}\ny := 2");
+
+        Assert.Empty(program.Errors);
+        var empty = Assert.IsType<EmptyStatement>(program.Statements.Single(statement => statement.Line == 2));
+        Assert.Empty(empty.InlineComment);
+    }
+
+    [Fact]
+    public void ChoosingBetweenCommentAndEmptyStatementsNeedsNoFullContextPrediction()
+    {
+        const string text = "# c\n// c\n% c\n  # c\n\nx := 1 # c\n> c\n\t\n";
+        var lexer = new GrammarMppgLexer(CharStreams.fromString(text));
+        lexer.RemoveErrorListeners();
+        var parser = new GrammarMppgParser(new CommonTokenStream(lexer));
+        parser.RemoveErrorListeners();
+        parser.Profile = true;
+
+        parser.program();
+
+        Assert.Equal(0, parser.NumberOfSyntaxErrors);
+        var statementDecisions = parser.ParseInfo.getDecisionInfo()
+            .Where(decision => parser.Atn.decisionToState[decision.decision].ruleIndex == GrammarMppgParser.RULE_statement)
+            .ToList();
+        Assert.Contains(statementDecisions, d => d.invocations > 0);
+        Assert.All(statementDecisions, decision => Assert.Equal(0, decision.LL_Fallback));
     }
 }
