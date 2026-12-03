@@ -185,7 +185,7 @@ internal static class MppgParsing
         lexer.RemoveErrorListeners();
         lexer.AddErrorListener(new DiagnosticLexerErrorListener(errors, inputStream));
 
-        var tokens = new CommonTokenStream(lexer);
+        var tokens = new IndexedLookaheadTokenStream(lexer);
         var parser = new Unipi.MppgParser.Grammar.MppgParser(tokens);
         parser.RemoveErrorListeners();
         parser.AddErrorListener(new DiagnosticParserErrorListener(errors));
