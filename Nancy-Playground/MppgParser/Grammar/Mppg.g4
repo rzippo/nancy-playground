@@ -443,7 +443,8 @@ grammar Mppg;
             var token = TokenStream.LT(index);
             var text = token.Text;
 
-            if (token.Type == TokenConstants.EOF)
+            // a statement ends at its line, so an unclosed parenthesis has no match beyond it
+            if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
                 return -1;
 
             if (text == "(")
