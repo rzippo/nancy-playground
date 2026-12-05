@@ -175,7 +175,7 @@ public partial class ExpressionVisitor
         {
             // shortcut for negated literals
             RationalNumberExpression rne when rne.Generation == 0 && string.IsNullOrEmpty(rne.Name)
-                => new RationalNumberExpression(-rne.Value),
+                => new RationalNumberExpression(-rne.Value, expressionName: ""),
             RationalExpression re => re.Negate(),
             _ => throw new Exception($"Invalid expression \"{context.GetJoinedText()}\"")
         };

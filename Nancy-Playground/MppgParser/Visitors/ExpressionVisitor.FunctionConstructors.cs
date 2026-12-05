@@ -25,14 +25,14 @@ public partial class ExpressionVisitor
         var latency = latencyExp.ComputeIn(State);
 
         if (latency.IsPlusInfinite)
-            return Expressions.Expressions.FromCurve(Curve.PlusInfinite(), name: "epsilon");
+            return Expressions.Expressions.FromCurve(Curve.PlusInfinite(), name: "");
 
         ConstructorArgument.Finite("ratency", "rate", rate);
         ConstructorArgument.NonNegative("ratency", "rate", rate);
         ConstructorArgument.NonNegative("ratency", "latency", latency);
 
         var curve = new RateLatencyServiceCurve(rate, latency);
-        var curveExp = Expressions.Expressions.FromCurve(curve, name: $"ratency_{{{rate}, {latency}}}");
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -58,7 +58,7 @@ public partial class ExpressionVisitor
         ConstructorArgument.Finite("bucket", "constant", b);
 
         var curve = new SigmaRhoArrivalCurve(b, a);
-        var curveExp = Expressions.Expressions.FromCurve(curve, name: $"bucket_{{{a}, {b}}}");
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -94,7 +94,7 @@ public partial class ExpressionVisitor
                     new Segment(0, 1, Rational.MinusInfinity, 0)
                 ]),
                 0, 1, 0
-            ), name: "minus_epsilon");
+            ), name: "");
 
         var curve = new Curve(
             new Sequence([
@@ -103,7 +103,7 @@ public partial class ExpressionVisitor
             ]),
             0, 1, slope
         );
-        var curveExp = Expressions.Expressions.FromCurve(curve, name: $"affine_{{{slope}, {constant}}}");
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -130,7 +130,7 @@ public partial class ExpressionVisitor
         ConstructorArgument.NonNegative("step", "time", o);
 
         var curve = new StepCurve(h, o);
-        var curveExp = Expressions.Expressions.FromCurve(curve, name: $"step_{{{o}, {h}}}");
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -160,7 +160,7 @@ public partial class ExpressionVisitor
         ConstructorArgument.NonNegative("stair", "offset", o);
 
         var curve = new StairCurve(h, l).DelayBy(o);
-        var curveExp = Expressions.Expressions.FromCurve(curve, name: $"stair_{{{o}, {l}, {h}}}");
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -185,7 +185,7 @@ public partial class ExpressionVisitor
         ConstructorArgument.NonNegative("delay", "offset", d);
 
         var curve = new DelayServiceCurve(d);
-        var curveExp = curve.ToExpression();
+        var curveExp = Expressions.Expressions.FromCurve(curve, name: "");
 
         return curveExp;
     }
@@ -196,7 +196,7 @@ public partial class ExpressionVisitor
     public override IExpression VisitZeroFunction(
         Unipi.MppgParser.Grammar.MppgParser.ZeroFunctionContext context)
     {
-        var curveExp = Expressions.Expressions.FromCurve(Curve.Zero());
+        var curveExp = Expressions.Expressions.FromCurve(Curve.Zero(), name: "");
         return curveExp;
     }
 
@@ -206,7 +206,7 @@ public partial class ExpressionVisitor
     public override IExpression VisitEpsilonFunction(
         Unipi.MppgParser.Grammar.MppgParser.EpsilonFunctionContext context)
     {
-        var curveExp = Expressions.Expressions.FromCurve(Curve.PlusInfinite());
+        var curveExp = Expressions.Expressions.FromCurve(Curve.PlusInfinite(), name: "");
         return curveExp;
     }
 
