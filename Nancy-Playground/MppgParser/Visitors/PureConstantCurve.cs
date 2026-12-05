@@ -4,32 +4,26 @@ using Unipi.Nancy.Numerics;
 namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 
 /// <summary>
-/// $f(t) = K$, including in 0.
-/// Should be added in Nancy? 
+/// Builds a curve whose value is the given number at every time, including zero.
 /// </summary>
-internal class PureConstantCurve : Curve
+/// <remarks>
+/// It builds a <see cref="Curve"/> rather than a subclass of it: Nancy's JSON converters write a subclass they do not know without its type, and cannot read it back.
+/// </remarks>
+internal static class PureConstantCurve
 {
     /// <summary>
-    /// Value of the curve for any t
+    /// The curve whose value is <paramref name="value"/> for any t.
     /// </summary>
-    public Rational Value { get; }
-
-    /// <summary>
-    /// Constructor.
-    /// </summary>
-    public PureConstantCurve(Rational value)
-        : base(
+    public static Curve Of(Rational value)
+        => new(
             baseSequence: BuildSequence(value),
             pseudoPeriodStart: 0,
             pseudoPeriodLength: DefaultPeriodLength,
             pseudoPeriodHeight: 0
-        )
-    {
-        Value = value;
-    }
+        );
 
     /// <summary>
-    /// Builds the sequence for the base class constructor
+    /// Builds the sequence of the curve
     /// </summary>
     internal static Sequence BuildSequence(Rational value)
     {

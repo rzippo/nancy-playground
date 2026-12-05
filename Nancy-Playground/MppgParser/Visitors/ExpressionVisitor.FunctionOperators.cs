@@ -103,8 +103,8 @@ public partial class ExpressionVisitor
                     {
                         Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(left, right),
                         Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(left, right.Negate()),
-                        Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(left, new PureConstantCurve(right.ComputeIn(State)), name: ""),
-                        Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(left, new PureConstantCurve(right.ComputeIn(State)), name: ""),
+                        Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(left, PureConstantCurve.Of(right.ComputeIn(State)), name: ""),
+                        Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(left, PureConstantCurve.Of(right.ComputeIn(State)), name: ""),
                         _ => throw new InvalidOperationException($"Unexpected operation type: {shift.op.Type}")
                     };
                     break;
@@ -129,8 +129,8 @@ public partial class ExpressionVisitor
         {
             Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(curve, scalar),
             Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(curve.Negate(), scalar),
-            Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(curve, new PureConstantCurve(scalar.ComputeIn(State)), name: ""),
-            Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(curve, new PureConstantCurve(scalar.ComputeIn(State)), name: ""),
+            Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(curve, PureConstantCurve.Of(scalar.ComputeIn(State)), name: ""),
+            Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(curve, PureConstantCurve.Of(scalar.ComputeIn(State)), name: ""),
             _ => throw new InvalidOperationException($"Unexpected operation type: {context.op.Type}")
         };
     }
@@ -193,7 +193,7 @@ public partial class ExpressionVisitor
         };
 
     private CurveExpression ConstantCurveExpression(RationalExpression value) =>
-        Expressions.Expressions.FromCurve(new PureConstantCurve(value.ComputeIn(State)), name: "");
+        Expressions.Expressions.FromCurve(PureConstantCurve.Of(value.ComputeIn(State)), name: "");
 	    
     /// <summary>
     /// Builds the expression of <c>star</c>, also spelled <c>subaddclosure</c>, the sub-additive closure of a curve.

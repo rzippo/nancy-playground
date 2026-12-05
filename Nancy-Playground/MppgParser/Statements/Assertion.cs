@@ -81,9 +81,9 @@ public record class Assertion : Statement
         if (lc is not null && rc is not null)
             result = CompareCurves(lc, rc);
         else if (lc is not null && rr is not null)
-            result = CompareCurves(lc, new PureConstantCurve(rr ?? 0));
+            result = CompareCurves(lc, PureConstantCurve.Of(rr ?? 0));
         else if (lr is not null && rc is not null)
-            result = CompareCurves(new PureConstantCurve(lr ?? 0), rc);
+            result = CompareCurves(PureConstantCurve.Of(lr ?? 0), rc);
         else if (lr is not null && rr is not null)
             result = CompareRationals(lr ?? 0, rr ?? 0);
 
@@ -139,9 +139,9 @@ public record class Assertion : Statement
         if (lc is not null && rc is not null)
             result = CompareCurves(lc, rc);
         else if (lc is not null && rr is not null)
-            result = CompareCurves(lc, new PureConstantCurve(rr ?? 0));
+            result = CompareCurves(lc, PureConstantCurve.Of(rr ?? 0));
         else if (lr is not null && rc is not null)
-            result = CompareCurves(new PureConstantCurve(lr ?? 0), rc);
+            result = CompareCurves(PureConstantCurve.Of(lr ?? 0), rc);
         else if (lr is not null && rr is not null)
             result = CompareRationals(lr ?? 0, rr ?? 0);
         sw.Stop();
