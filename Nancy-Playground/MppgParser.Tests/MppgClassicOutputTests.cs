@@ -67,15 +67,21 @@ public class MppgClassicOutputTests
         Assert.Contains("true", roundTrip);
     }
 
+    /// <summary>Pairs expressions with their printed spellings.</summary>
+    public static TheoryData<string, string> PrintedSpellings => new()
+    {
+        { "subaddclosure(f * g)", "subaddclosure(f * g)" },
+        { "f + g", "f + g" },
+        { "hDev(f, g)", "hDev(f, g)" },
+        { "f * g / f", "(f * g) / f" },
+        { "f + delay(5)", "f + delay(5)" },
+    };
+
     /// <summary>
-    /// printExpression shows the expression rather than the value it computes, and the syntax names
-    /// its operators its own way: subaddclosure, where Nancy says subadditiveClosure.
+    /// Checks the operator names and grouping in the printed expression.
     /// </summary>
     [Theory]
-    [InlineData("subaddclosure(f * g)", "subaddclosure(f * g)")]
-    [InlineData("f + g", "f + g")]
-    [InlineData("hDev(f, g)", "hDev(f, g)")]
-    [InlineData("f * g / f", "(f * g) / f")]
+    [MemberData(nameof(PrintedSpellings))]
     public void PrintedExpressionUsesTheNamesOfTheSyntax(string expression, string expected)
     {
         var output = Run($"f := bucket(2, 5)\ng := ratency(1, 3)\nh := {expression}\nprintExpression(h)");
@@ -83,19 +89,28 @@ public class MppgClassicOutputTests
         Assert.Contains(expected, output);
     }
 
+    /// <summary>Lists expressions to print and parse again.</summary>
+    public static TheoryData<string> RoundTrips => new()
+    {
+        "f + g",
+        "f + delay(5)",
+        "f + affine(2, -inf)",
+    };
+
     /// <summary>
-    /// What printExpression writes is MPPG, so it parses back to the expression it came from.
+    /// What printExpression writes is MPPG, so it parses back to the expression it came from, literal curves included.
     /// </summary>
-    [Fact]
-    public void PrintedExpressionParsesBack()
+    [Theory]
+    [MemberData(nameof(RoundTrips))]
+    public void PrintedExpressionParsesBack(string expression)
     {
         const string declarations = "f := bucket(2, 5)\ng := ratency(1, 3)\n";
 
         // the echo of each statement is prefixed, so the printed expression is the last bare line
-        var printed = Run($"{declarations}h := f + g\nprintExpression(h)")
+        var printed = Run($"{declarations}h := {expression}\nprintExpression(h)")
             .Last(line => !line.StartsWith(">> ") && line.Length > 0);
 
-        var roundTrip = Run($"{declarations}k := {printed}\nassert( k = f + g )");
+        var roundTrip = Run($"{declarations}k := {printed}\nassert( k = {expression} )");
 
         Assert.Contains("true", roundTrip);
     }
