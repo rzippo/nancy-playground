@@ -403,6 +403,55 @@ public class JsonTraceTests
     }
 
     /// <summary>
+    /// Run modes accepted with a trace when continuing after an execution error.
+    /// </summary>
+    public static TheoryData<RunMode?> RunModes => new(new RunMode?[] { null, RunMode.PerStatement });
+
+    /// <summary>
+    /// Checks that --on-error Continue records a failed assignment and lets the next statement use the previous value of x.
+    /// The command returns zero despite the error record, so consumers must inspect the records to detect this failure.
+    /// </summary>
+    /// <remarks>
+    /// Release only: a Debug build rethrows execution errors in <c>ProgramContext.ExecuteStatement</c>, so no error record is written.
+    /// </remarks>
+    [Theory]
+    [MemberData(nameof(RunModes))]
+    public void ContinuingAfterAFailurePreservesThePreviousBinding(RunMode? mode)
+    {
+#if DEBUG
+        Assert.Skip("Release only: a Debug build rethrows execution errors.");
+#endif
+        var (exit, records) = RunTrace("f := bucket(1, 2)\nx := 1\nx := f(-1)\ny := x\nassert(x = 1)", mode, onError: OnErrorMode.Continue);
+        Assert.Equal(0, exit);
+        Assert.Equal(5, records.Length);
+        Assert.Equal("error", (string?)records[2]["kind"]);
+        Assert.False(string.IsNullOrEmpty((string?)records[2]["message"]));
+        var replay = new Replay(records);
+        Assert.Equal(Rational.One, ReadNumber(replay[1].Expression));
+        AssertReference(replay, replay[3].Expression, "x", 1);
+        Assert.Equal("assertion", (string?)records[4]["kind"]);
+        Assert.True((bool)records[4]["holds"]!);
+    }
+
+    /// <summary>
+    /// Checks that <c>--on-error Stop</c> records the execution error and exits with code one before the next assignment.
+    /// </summary>
+    /// <remarks>
+    /// Release only: a Debug build rethrows execution errors in <c>ProgramContext.ExecuteStatement</c>, so no error record is written.
+    /// </remarks>
+    [Fact]
+    public void StopReportsTheErrorAndDoesNotExecuteLaterStatements()
+    {
+#if DEBUG
+        Assert.Skip("Release only: a Debug build rethrows execution errors.");
+#endif
+        var (exit, records) = RunTrace("f := bucket(1, 2)\nx := f(-1)\ny := 1");
+        Assert.Equal(1, exit);
+        Assert.Equal(2, records.Length);
+        Assert.Equal("error", (string?)records[^1]["kind"]);
+    }
+
+    /// <summary>
     /// Checks that a comment and blank input add no records beside the single assignment.
     /// </summary>
     [Fact]
@@ -411,6 +460,18 @@ public class JsonTraceTests
         var (exit, records) = RunTrace("// comment\nx := 1\n\n");
         Assert.Equal(0, exit);
         Assert.Equal("assignment", (string?)Assert.Single(records)["kind"]);
+    }
+
+    /// <summary>
+    /// Checks that an incomplete assignment produces JSON error records and exit code one.
+    /// </summary>
+    [Fact]
+    public void SyntaxErrorsAreJsonDiagnostics()
+    {
+        var (exit, records) = RunTrace("x :=");
+        Assert.Equal(1, exit);
+        Assert.NotEmpty(records);
+        Assert.All(records, r => Assert.Equal("error", (string?)r["kind"]));
     }
 
     /// <summary>
@@ -844,4 +905,44 @@ public class JsonTraceTests
         finally { directory.Delete(recursive: true); }
     }
 
+    /// <summary>
+    /// Checks that an ambiguous scalar-division warning is emitted before the records of its statement.
+    /// The warning identifies the affected statement and leaves the successful execution outcome intact.
+    /// </summary>
+    [Fact]
+    public void ScalarDivisionGroupingWarningPrecedesTheAssignment()
+    {
+        var (exit, records) = RunTrace("f := bucket(1, 2)\na := f / 1/2");
+
+        Assert.Equal(0, exit);
+        Assert.Equal(4, records.Length);
+        var warning = records[1];
+        Assert.Equal("warning", (string?)warning["kind"]);
+        Assert.Contains("Parenthesise the divisor", (string?)warning["message"]);
+        Assert.Contains("f / 1 / 2", (string?)warning["message"]);
+        // Statement text makes the parsed left-associative division explicit.
+        Assert.Equal("a := (f / 1) / 2", (string?)warning["statement"]);
+        Assert.All(records[2..], record => Assert.Equal((string?)warning["statement"], (string?)record["statement"]));
+        AssertOperationAssignment(new Replay(records)[3], "a", 1, "ScaleExpression");
+    }
+
+    /// <summary>
+    /// Checks that a declared period length of 99 for a sequence of length one produces a warning before the assignment of the curve.
+    /// This warning arises during expression evaluation and must retain the statement that caused it.
+    /// </summary>
+    [Fact]
+    public void PeriodLengthMismatchWarningPrecedesTheAssignment()
+    {
+        const string statement = "x := upp(period([(0, 0)] ](0, 0) 0 (1, 0)[), 1, 99)";
+        var (exit, records) = RunTrace(statement);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(2, records.Length);
+        var warning = records[0];
+        Assert.Equal("warning", (string?)warning["kind"]);
+        Assert.Contains("declared period length 99", (string?)warning["message"]);
+        Assert.Contains("length is 1", (string?)warning["message"]);
+        Assert.Equal(statement, (string?)warning["statement"]);
+        AssertValueAssignment(new Replay(records)[1], "x", 1);
+    }
 }
