@@ -71,6 +71,12 @@ public record class Program
     /// <param name="context">The parse tree of the program.</param>
     /// <param name="syntaxErrors">The errors collected while parsing, which the program carries to be reported.</param>
     /// <param name="syntaxVersion">The version the program was parsed with, or the default for the latest.</param>
+    /// <remarks>
+    /// This method takes ownership of the supplied tree and detaches saved expressions in place.
+    /// It clears each expression root's parent link, replaces terminal nodes and tokens and discards recognition exceptions.
+    /// Read any recognition exceptions and diagnostics before transferring ownership.
+    /// Afterwards the caller must no longer treat the original tree as intact.
+    /// </remarks>
     public static Program FromTree(
         Unipi.MppgParser.Grammar.MppgParser.ProgramContext context,
         IReadOnlyList<SyntaxErrorInfo>? syntaxErrors = null,

@@ -8,6 +8,12 @@ namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 /// <summary>
 /// Builds a program from its parse tree, i.e. the statements it is made of.
 /// </summary>
+/// <remarks>
+/// The visitor takes ownership of the supplied tree and detaches saved expressions in place.
+/// It clears each expression root's parent link, replaces terminal nodes and tokens and discards recognition exceptions.
+/// Read any recognition exceptions and diagnostics before transferring ownership.
+/// Afterwards the caller must no longer treat the original tree as intact.
+/// </remarks>
 public class ProgramVisitor : MppgBaseVisitor<Program>
 {
      private readonly IReadOnlyList<SyntaxErrorInfo> _syntaxErrors;
@@ -27,6 +33,7 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
      /// <summary>
      /// Builds the program, statement by statement.
      /// </summary>
+     /// <inheritdoc cref="ProgramVisitor" path="/remarks"/>
      public override Program VisitProgram(Unipi.MppgParser.Grammar.MppgParser.ProgramContext context)
      {
           List<Statement> statements = [];

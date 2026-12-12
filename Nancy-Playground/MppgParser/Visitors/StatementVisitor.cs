@@ -8,6 +8,12 @@ namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 /// <summary>
 /// Builds one statement from its parse tree, whichever kind of line it is.
 /// </summary>
+/// <remarks>
+/// The visitor takes ownership of the supplied tree and detaches saved expressions in place.
+/// It clears each expression root's parent link, replaces terminal nodes and tokens and discards recognition exceptions.
+/// Read any recognition exceptions and diagnostics before transferring ownership.
+/// Afterwards the caller must no longer treat the original tree as intact.
+/// </remarks>
 public class StatementVisitor : MppgBaseVisitor<Statement?>
 {
     private readonly SyntaxErrorInfo? _syntaxError;
@@ -25,6 +31,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <summary>
     /// Builds the statement of a line, together with the comment written at its end.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitStatementLine([NotNull] Unipi.MppgParser.Grammar.MppgParser.StatementLineContext context)
     {
         if (_syntaxError is not null)
@@ -103,6 +110,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <summary>
     /// Builds the statement of a <c>plot</c> command, with the functions and the options it was given.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitPlotCommand(Unipi.MppgParser.Grammar.MppgParser.PlotCommandContext context)
     {
         var (variableNames, settings) = ParsePlotArgs(context.GetRuleContexts<Unipi.MppgParser.Grammar.MppgParser.PlotArgContext>(), PlotOutputKind.Image);
@@ -118,6 +126,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <summary>
     /// Builds the statement of a <c>plotTikz</c> command, with the functions and the options it was given.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitPlotTikzCommand(Unipi.MppgParser.Grammar.MppgParser.PlotTikzCommandContext context)
     {
         var (variableNames, settings) = ParsePlotArgs(context.GetRuleContexts<Unipi.MppgParser.Grammar.MppgParser.PlotArgContext>(), PlotOutputKind.Tikz);
@@ -307,6 +316,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <summary>
     /// Builds the statement of a line that is an expression, which prints the value it computes.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitExpression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context)
     {
         var expression = new Expression(context);
@@ -317,6 +327,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <summary>
     /// Builds the statement of an assignment.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitAssignment(Unipi.MppgParser.Grammar.MppgParser.AssignmentContext context)
     {
         if (context.ChildCount != 3)
@@ -348,6 +359,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// Builds the statement of an <c>assert</c> command, either the two-sided comparison or the
     /// one-sided <c>is</c>/<c>is not</c> property form.
     /// </summary>
+    /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitAssertion(Unipi.MppgParser.Grammar.MppgParser.AssertionContext context)
     {
         var text = MppgReformatVisitor.Reformat(context);

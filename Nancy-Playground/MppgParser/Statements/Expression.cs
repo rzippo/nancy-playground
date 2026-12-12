@@ -61,10 +61,17 @@ public class Expression
     }
 
     /// <summary>
-    /// An expression still to be visited, held as the tree it was parsed into.
+    /// An expression still to be visited, retaining its original ANTLR contexts.
     /// </summary>
+    /// <remarks>
+    /// Takes ownership of the supplied tree and detaches it in place.
+    /// This clears the root's parent link, replaces terminal nodes and tokens and discards recognition exceptions.
+    /// Read any recognition exceptions and diagnostics before passing the tree to this constructor.
+    /// Afterwards the caller must no longer treat the original tree as intact.
+    /// </remarks>
     public Expression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context)
     {
+        DetachedExpressionTree.Detach(context);
         ExpressionContext = context;
         SourceType = ExpressionSourceType.ExpressionContext;
     }
