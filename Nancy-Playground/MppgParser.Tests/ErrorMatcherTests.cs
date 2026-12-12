@@ -39,6 +39,9 @@ public class ErrorMatcherTests
         "n := 0\nn ( := 1",
         // an operator followed by a token that cannot begin its operand
         "x := 1 + )",
+        "f := uaf([(0,0)(1+)(1,2)[)",
+        // An element ending after its first endpoint.
+        "f := uaf([(0,0)",
         // a name that was never declared, in the places an expression can stand
         "g := f + 1",
         "g := f(2)",

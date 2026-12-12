@@ -92,6 +92,7 @@ public class OptionalTypedNamesTests
     // Programs where a bracket, a sum operator, floor or ceil takes a typed kind, or keeps its own where an operand starts.
     public static TheoryData<string> TypedPunctuationPrograms() =>
     [
+        "f := uaf([(hDev(zero,zero),0)]](0,0)(1+hDev(zero,zero),2)[[(1,2)]](1,2)(2)(+inf,+inf)[)",
         "f := ratency(1, 2)\nx := 3\ny := (f) + (x) - f",
         "f := ratency(1, 2)\nx := 3\ny := x * -(x + f) + -x",
         "f := ratency(1, 2)\nx := 3\ny := floor(f) + floor(x) * ceil(x) - ceil(f)",
