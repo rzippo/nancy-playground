@@ -395,6 +395,60 @@ public class SemanticPredicateParsing
         Assert.Equal("hDev(f,g)", shift.numberExpression().GetText());
     }
 
+    public static IEnumerable<object[]> SignedNumberLiteralCases =>
+        new List<(string mppg, bool typedNames)>
+        {
+            ("-3", true), ("-3", false),
+            ("+3", true), ("+3", false),
+            ("-Infinity", true), ("-Infinity", false),
+            ("+Infinity", true), ("+Infinity", false),
+            ("x - -3", true), ("x - -3", false),
+            ("2 * -3", true), ("2 * -3", false),
+            ("f(-3)", true), ("f(-3)", false),
+        }.ToXUnitTestCases();
+
+    // A signed literal is one literal, and not also a sign on a literal, which prediction would have to resolve in full context.
+    [Theory]
+    [MemberData(nameof(SignedNumberLiteralCases))]
+    public void SignedNumberLiteralsAreOneLiteral(string mppg, bool typedNames)
+    {
+        var parse = MppgParsing.Create($"f := ratency(1, 2)\nx := 1\ny := {mppg}", ErrorRecovery.CollectAll, typedNames: typedNames);
+        parse.Parser.Profile = true;
+        parse.Parser.Interpreter.PredictionMode = Antlr4.Runtime.Atn.PredictionMode.LL_EXACT_AMBIG_DETECTION;
+        var tree = parse.Parser.program();
+
+        Assert.Empty(parse.Errors.Select(error => error.ToString(verbose: true)));
+        Assert.DoesNotContain(parse.Parser.ParseInfo.getDecisionInfo(), d =>
+            parse.Parser.Atn.decisionToState[d.decision].ruleIndex == GrammarMppgParser.RULE_numberUnaryExpression &&
+            d.ambiguities.Count != 0);
+        Assert.Null(FindDescendant(tree, typeof(GrammarMppgParser.NumberNegativeContext)));
+        Assert.Null(FindDescendant(tree, typeof(GrammarMppgParser.NumberPositiveContext)));
+    }
+
+    public static IEnumerable<object[]> SignedOperandCases =>
+        new List<(string mppg, Type expectedType)>
+        {
+            ("-x", typeof(GrammarMppgParser.NumberNegativeContext)),
+            ("+x", typeof(GrammarMppgParser.NumberPositiveContext)),
+            ("-(3)", typeof(GrammarMppgParser.NumberNegativeContext)),
+            ("- -3", typeof(GrammarMppgParser.NumberNegativeContext)),
+            ("-f(3)", typeof(GrammarMppgParser.NumberNegativeContext)),
+            ("-floor(x)", typeof(GrammarMppgParser.NumberNegativeContext)),
+        }.ToXUnitTestCases();
+
+    // A sign before anything but a number literal stays a sign.
+    [Theory]
+    [MemberData(nameof(SignedOperandCases))]
+    public void SignsBeforeOtherOperandsTakeTheSignAlternatives(string mppg, Type expectedType)
+    {
+        var (context, remainingTokenType, errors) = ParseExpression(mppg);
+
+        Assert.Empty(errors.Select(error => error.ToString(verbose: true)));
+        Assert.Equal(TokenConstants.EOF, remainingTokenType);
+        Assert.NotNull(context.numberExpression());
+        Assert.NotNull(FindDescendant(context, expectedType));
+    }
+
     [Fact]
     public void BracketedNumberOperandsRemainNumberExpressions()
     {
