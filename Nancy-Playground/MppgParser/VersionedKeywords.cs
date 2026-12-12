@@ -1,4 +1,5 @@
 using Antlr4.Runtime;
+using Unipi.MppgParser.Grammar;
 using Unipi.Nancy.Playground.MppgParser.Exceptions;
 
 namespace Unipi.Nancy.Playground.MppgParser;
@@ -93,6 +94,18 @@ public static class VersionedKeywords
         if (tokenStream is not BufferedTokenStream buffered || offendingToken is null)
             return [];
 
+        for (var k = 1; ; k++)
+        {
+            if (buffered.Size > 0)
+            {
+                var last = buffered.Get(buffered.Size - 1);
+                if (last.Type == TokenConstants.EOF || last.Line > offendingToken.Line
+                    || last.Line == offendingToken.Line && last.Type == MppgLexer.NEW_LINE)
+                    break;
+            }
+            buffered.LT(k);
+        }
+
         return buffered.GetTokens().Where(token => token.Line == offendingToken.Line);
     }
 
@@ -102,29 +115,34 @@ public static class VersionedKeywords
     /// </summary>
     private static (string? Keyword, SyntaxVersion IntroducedIn) FindUsedAsName(IEnumerable<IToken> tokens)
     {
+        IToken? before = null;
         IToken? previous = null;
         foreach (var token in tokens)
         {
-            if (previous is not null && IsUsedAsName(previous, token))
+            if (previous is not null && IsUsedAsName(before, previous, token))
                 return (previous.Text, IntroducedIn[previous.Text]);
 
+            before = previous;
             previous = token;
         }
 
-        return previous is not null && IsUsedAsName(previous, null)
+        return previous is not null && IsUsedAsName(before, previous, null)
             ? (previous.Text, IntroducedIn[previous.Text])
             : (null, default);
     }
 
     /// <summary>
-    /// True if <paramref name="token"/> is a versioned keyword that is not applied to an argument,
-    /// which is how a program written before the keyword existed uses that name.
+    /// True when the keyword stands in a name position instead of denoting a call or infix operator.
     /// </summary>
-    private static bool IsUsedAsName(IToken token, IToken? next)
+    private static bool IsUsedAsName(IToken? before, IToken token, IToken? next)
     {
+        if (token.Type is MppgLexer.DIV_OP or MppgLexer.MOD_OP
+            && (before?.Type is MppgLexer.NUMBER_ABS_LITERAL or MppgLexer.IDENTIFIER || before?.Text == ")"))
+            return false;
+
         // an IDENTIFIER is a name the declared version allows, so it is no misuse:
         // the hint is for a word that lexed as the keyword it spells
-        return token.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+        return token.Type != MppgLexer.IDENTIFIER
             && IntroducedIn.ContainsKey(token.Text)
             && next?.Text != "(";
     }

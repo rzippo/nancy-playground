@@ -328,6 +328,9 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
             return;
         }
 
+        // Reading the rest of the line can report later lexer errors, so reserve this error's position first.
+        var reportedBefore = _errors.Count;
+        var lineTokens = VersionedKeywords.TokensOfLine(parser.TokenStream, offendingSymbol).ToList();
         var context = parser.Context;
         var rule = context is null
             ? ParsedRule.None
@@ -347,19 +350,18 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
                 : ParserError.NoVariables,
             ParserMessage: msg,
             // the keyword says what the mistake was, where the brackets only suggest where to look, so it comes first
-            DefaultHint: VersionedKeywords.TryGetUsedAsNameHint(
-                VersionedKeywords.TokensOfLine(parser.TokenStream, offendingSymbol)),
+            DefaultHint: VersionedKeywords.TryGetUsedAsNameHint(lineTokens),
             ReadableMessage: QuotedFromSource(e, offendingSymbol, offendingSymbol?.InputStream),
             Recovery: parser.ErrorHandler is RecordingErrorStrategy strategy
                 ? strategy.Recovery
                 : ParserRecovery.None,
-            LineTokens: VersionedKeywords.TokensOfLine(parser.TokenStream, offendingSymbol).ToList(),
+            LineTokens: lineTokens,
             Version: (parser.TokenStream?.TokenSource as Unipi.MppgParser.Grammar.MppgLexer)?.SyntaxVersion is { } version
                 ? new SyntaxVersion(version.Major, version.Minor)
                 : null);
 
         var report = SyntaxErrorInfo.From(error);
-        _errors.Add(report);
+        _errors.Insert(reportedBefore, report);
     }
 
     /// <summary>
