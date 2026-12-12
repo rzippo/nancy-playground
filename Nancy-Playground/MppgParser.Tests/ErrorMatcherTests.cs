@@ -4,7 +4,7 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 /// The matchers as a set, rather than one by one: what they recognise must not overlap, none of them may be unreachable, and what they write must read as a fragment.
 /// </summary>
 /// <remarks>
-/// <see cref="SyntaxErrorMessagesTests"/> pins what each one says.
+/// <see cref="UntypedReparseSyntaxErrorMessagesTests"/> pins what each one says.
 /// These hold the registry itself, which is what a matcher written with too loose a guard breaks.
 /// </remarks>
 public class ErrorMatcherTests
@@ -229,5 +229,18 @@ public class ErrorMatcherTests
         var error = Assert.IsAssignableFrom<ParseError>(rewritten.Source);
         var kept = SyntaxErrorInfo.From(error, rewrite: false);
         Assert.Null(kept.RewrittenBy);
+    }
+
+    /// <summary>Checks that an unmatched error keeps its message with rewriting enabled.</summary>
+    [Fact]
+    public void WhatIsNotRecognisedKeepsItsMessage()
+    {
+        var error = new ParserError(new SourcePosition(1, 0, null, null), new ErrorTokens(null, null, null),
+            ParsedRule.None, ExpectedTokens.None, null, ParserError.NoVariables, "unrecognised input");
+
+        var kept = SyntaxErrorInfo.From(error);
+
+        Assert.Null(kept.RewrittenBy);
+        Assert.Equal(error.DefaultMessage, kept.Message);
     }
 }

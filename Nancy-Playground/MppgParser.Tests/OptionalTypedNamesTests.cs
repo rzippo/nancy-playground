@@ -253,12 +253,12 @@ public class OptionalTypedNamesTests
 
     [Theory]
     [MemberData(nameof(InvalidInputs))]
-    public void ProgramReportsTheOrdinaryParsersErrors(string source)
+    public void UntypedReparseReportsAProgramsErrors(string source)
     {
         var ordinary = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: false);
         ordinary.Parser.program();
 
-        var program = Program.FromText(source, null);
+        var program = Program.FromText(source, null, diagnostics: DiagnosticParse.UntypedReparse);
 
         Assert.NotEmpty(ordinary.Errors);
         Assert.Equal(ordinary.Errors.Select(Display), program.Errors.Select(Display));
@@ -266,14 +266,63 @@ public class OptionalTypedNamesTests
 
     [Theory]
     [MemberData(nameof(InvalidInputs))]
-    public void ConversionReportsTheOrdinaryParsersFirstError(string source)
+    public void TypedParseReportsAProgramsErrors(string source)
+    {
+        var typed = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: true);
+        typed.Parser.program();
+
+        var program = Program.FromText(source, null, diagnostics: DiagnosticParse.TypedParse);
+
+        Assert.NotEmpty(typed.Errors);
+        Assert.Equal(typed.Errors.Select(Display), program.Errors.Select(Display));
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidInputs))]
+    public void UntypedReparseReportsAConversionsFirstError(string source)
     {
         var ordinary = MppgParsing.Create(source, ErrorRecovery.FirstError, typedNames: false);
         Assert.Throws<Antlr4.Runtime.Misc.ParseCanceledException>(() => ordinary.Parser.program());
 
-        var error = Assert.Throws<SyntaxErrorException>(() => Program.ToNancyCode(source));
+        var error = Assert.Throws<SyntaxErrorException>(() => Program.ToNancyCode(source, diagnostics: DiagnosticParse.UntypedReparse));
 
         Assert.Equal(Display(ordinary.Errors[0]), Display(error.Error!));
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidInputs))]
+    public void TypedParseReportsAConversionsFirstError(string source)
+    {
+        var typed = MppgParsing.Create(source, ErrorRecovery.FirstError, typedNames: true);
+        Assert.Throws<Antlr4.Runtime.Misc.ParseCanceledException>(() => typed.Parser.program());
+
+        var error = Assert.Throws<SyntaxErrorException>(() => Program.ToNancyCode(source, diagnostics: DiagnosticParse.TypedParse));
+
+        Assert.Equal(Display(typed.Errors[0]), Display(error.Error!));
+    }
+
+    // Only the typed parse reads an invalid input, and it keeps recovering to collect every error.
+    [Fact]
+    public void TypedParseReportsItsOwnErrors()
+    {
+        const string source = "x := 1 +\ny := 2 *\n";
+        var passes = new List<bool>();
+
+        var program = MppgParsing.Read(
+            DiagnosticParse.TypedParse,
+            typedNames =>
+            {
+                passes.Add(typedNames);
+                return MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: typedNames);
+            },
+            parse =>
+            {
+                parse.Parser.program();
+                return parse;
+            });
+
+        Assert.Equal([true], passes);
+        Assert.Equal([1, 2], program.Errors.Select(e => e.Line).Distinct());
     }
 
     private static object Display(SyntaxErrorInfo e) =>

@@ -3,14 +3,22 @@ using Unipi.Nancy.Playground.MppgParser.Statements;
 namespace Unipi.Nancy.Playground.MppgParser.Tests;
 
 /// <summary>
-/// The messages of the parser, rewritten into sentences addressed to whoever wrote the script.
+/// The messages of the parser, rewritten into sentences addressed to whoever wrote the script, where the errors are the untyped reparse's.
 /// What no pattern recognises keeps what ANTLR said, which is what these pin as much as the rewrites.
 /// </summary>
-public class SyntaxErrorMessagesTests
+public class UntypedReparseSyntaxErrorMessagesTests
 {
+    private const DiagnosticParse Diagnostics = DiagnosticParse.UntypedReparse;
+
+    private static Program Read(string programText) =>
+        Program.FromText(programText, null, diagnostics: Diagnostics);
+
+    private static Statement ReadLine(string line) =>
+        Statement.FromLine(line, null, SyntaxVersion.Latest, Diagnostics);
+
     private static SyntaxErrorInfo FirstError(string programText)
     {
-        var program = Program.FromText(programText);
+        var program = Read(programText);
         Assert.NotEmpty(program.Errors);
         return program.Errors[0];
     }
@@ -85,7 +93,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void ParserErrorPrecedesTheLaterLexerError()
     {
-        var errors = Program.FromText("x := 3\ny := -2 g + 1 . 5").Errors;
+        var errors = Read("x := 3\ny := -2 g + 1 . 5").Errors;
         Assert.Equal("'g' is not a declared variable", errors[0].Message);
         Assert.Contains(errors.Skip(1), e => e.Type == SyntaxErrorInfo.ErrorType.Lexer
             && e.Line == errors[0].Line && e.Column > errors[0].Column);
@@ -141,8 +149,7 @@ public class SyntaxErrorMessagesTests
     [InlineData("#!syntax version 1.2\nx := abs(2)", "abs", "1.2", "1.3", 5)]
     // an infix operation, which reads as a name after a statement that was read whole
     [InlineData("#!syntax version 1.2\nx := 5 mod 2", "mod", "1.2", "1.3", 7)]
-    // a call whose arity is right, which is reported inside the argument list: the parser stops at the
-    // comma, but the message names 'pow', so the caret points there instead
+    // The parser stops at the comma, but the caret points to the operation named in the message.
     [InlineData("#!syntax version 1.2\nx := pow(2, 3)", "pow", "1.2", "1.3", 5)]
     public void OperationOfALaterVersionIsNamed(string programText, string keyword, string inForce, string introducedIn, int column)
     {
@@ -185,7 +192,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void KeywordThatIsNotBeingNamedIsNotClaimed()
     {
-        var program = Program.FromText("#!syntax version 1.3\nC := bucket(2, 5)\nA := ( floor comp (C / 2) ) * 4");
+        var program = Read("#!syntax version 1.3\nC := bucket(2, 5)\nA := ( floor comp (C / 2) ) * 4");
 
         var error = Assert.Single(program.Errors);
         Assert.NotEqual("keyword used as a name", error.RewrittenBy);
@@ -207,15 +214,14 @@ public class SyntaxErrorMessagesTests
     [InlineData("not := 5\nassert(not = 5)")]
     [InlineData("subadditive := 7\nassert(subadditive = 7)")]
     [InlineData("#!syntax version 1.3\nis := 3\nassert(is = 3)")]
-    // the spellings the original console does not own stay ordinary names, which round 8 confirmed
-    // of RTaW too: only 'Affine', 'Inf' and 'Infinity' are taken, not their upper-case neighbours
+    // BUCKET, INF, INFINITY and Bucket can be variable names.
     [InlineData("BUCKET := 5\nassert(BUCKET = 5)")]
     [InlineData("INF := 6\nassert(INF = 6)")]
     [InlineData("INFINITY := 7\nassert(INFINITY = 7)")]
     [InlineData("Bucket := 8\nassert(Bucket = 8)")]
     public void KeywordInItsPlaceIsNoError(string programText)
     {
-        Assert.Empty(Program.FromText(programText).Errors);
+        Assert.Empty(Read(programText).Errors);
     }
 
     [Theory]
@@ -288,10 +294,6 @@ public class SyntaxErrorMessagesTests
     /// <summary>
     /// <c>==</c> is named for what it is, rather than reported as an expression missing after the first sign.
     /// </summary>
-    /// <remarks>
-    /// Every mainstream language spells equality that way, so it is a mistake made on purpose rather than by slipping, and it can be read as nothing else.
-    /// Naming it is not accepting it: the syntax still refuses the spelling, which is a separate decision, tracked as W1 in the backlog.
-    /// </remarks>
     [Theory]
     [InlineData("f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f == g)")]
     [InlineData("assert(1 == 2)")]
@@ -309,7 +311,6 @@ public class SyntaxErrorMessagesTests
     /// </summary>
     /// <remarks>
     /// <c>zero</c> and <c>epsilon</c> are the two the syntax spells without brackets, and writing them with a pair is an ordinary habit from every other constructor.
-    /// The message it used to get, that something followed a statement read whole, describes stray trailing text: a different mistake, and one that sends the reader to the end of the line rather than to the brackets.
     /// </remarks>
     [Theory]
     [InlineData("f := zero()", "zero")]
@@ -328,7 +329,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void ASingleEqualsIsNoError()
     {
-        Assert.Empty(Program.FromText("f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f = g)").Errors);
+        Assert.Empty(Read("f := bucket(2, 5)\ng := bucket(2, 5)\nassert(f = g)").Errors);
     }
 
     /// <summary>
@@ -387,10 +388,6 @@ public class SyntaxErrorMessagesTests
     /// <summary>
     /// A hyphenated operator written with spaces around its hyphen is named, where the parser read a subtraction of two names.
     /// </summary>
-    /// <remarks>
-    /// Copying out of a PDF inserts spaces around punctuation, harmless everywhere in this syntax except here, <c>right-ext</c> being one token.
-    /// Taken from <c>probes/copied-from-pdf.mppg</c>, a real transcription, where it is the one injected space that breaks the script.
-    /// </remarks>
     [Theory]
     // the shape as the transcription carries it, where the parser stops several tokens later
     [InlineData("g := right - ext ( stair (1 ,1 ,1))", "right-ext")]
@@ -420,7 +417,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void ASubtractionOfTwoDeclaredNamesIsNoError()
     {
-        Assert.Empty(Program.FromText("right := 5\next := 2\ng := right - ext").Errors);
+        Assert.Empty(Read("right := 5\next := 2\ng := right - ext").Errors);
     }
 
     /// <summary>
@@ -495,7 +492,7 @@ public class SyntaxErrorMessagesTests
     }
 
     /// <summary>
-    /// A scalar operation fails further out, in the expression, so nothing there says which call it was: what was expected is still named, the whole start set of an expression being what it is.
+    /// The diagnostic names the scalar operation and gives the number of arguments it takes.
     /// </summary>
     [Theory]
     [InlineData("x := pow(2)", "'pow' takes 2 arguments")]
@@ -615,7 +612,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void SomethingAfterTheStatementReadsTheSameOnASingleLine()
     {
-        var statement = Assert.Throws<Exceptions.SyntaxErrorException>(() => Statement.FromLine("x := 1 2"));
+        var statement = Assert.Throws<Exceptions.SyntaxErrorException>(() => ReadLine("x := 1 2"));
 
         Assert.Equal("unexpected '2' after the end of the statement", statement.Error?.Message);
         Assert.Equal("unexpected '2' after the end of the statement", FirstError("x := 1 2").Message);
@@ -627,7 +624,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void TokenOpeningALineIsNotAfterAStatement()
     {
-        var statement = Assert.Throws<Exceptions.SyntaxErrorException>(() => Statement.FromLine(")"));
+        var statement = Assert.Throws<Exceptions.SyntaxErrorException>(() => ReadLine(")"));
 
         Assert.DoesNotContain("after the end of the statement", statement.Error?.Message);
     }
@@ -656,21 +653,6 @@ public class SyntaxErrorMessagesTests
         var error = FirstError(programText);
 
         Assert.Equal("the expression is incomplete", error.Message);
-    }
-
-    /// <summary>
-    /// What no matcher recognises keeps what the error carries, which is what the fallback means.
-    /// It is pinned by reporting an error with the rewriting turned off, there being fewer and fewer errors that nothing claims.
-    /// </summary>
-    [Fact]
-    public void WhatIsNotRecognisedKeepsItsMessage()
-    {
-        var error = Assert.IsAssignableFrom<ParseError>(FirstError("g := f + 1").Source);
-
-        var kept = SyntaxErrorInfo.From(error, rewrite: false);
-
-        Assert.Null(kept.RewrittenBy);
-        Assert.Equal(error.DefaultMessage, kept.Message);
     }
 
     /// <summary>
@@ -718,7 +700,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void TheBracketsOfASegmentAreNotCounted()
     {
-        Assert.Empty(Program.FromText("f := uaf([(0, 0)] ](0, 1) 1 (1, 2)[ [(1, 3)] ](1, 3) 0 (+inf, 3)[)").Errors);
+        Assert.Empty(Read("f := uaf([(0, 0)] ](0, 1) 1 (1, 2)[ [(1, 3)] ](1, 3) 0 (+inf, 3)[)").Errors);
     }
 
     /// <summary>
@@ -735,7 +717,7 @@ public class SyntaxErrorMessagesTests
     [Fact]
     public void EveryErrorCarriesWhatAntlrSaid()
     {
-        var program = Program.FromText("g := f + 1\nx := 1 = 2\ny := 1 ÷ 2");
+        var program = Read("g := f + 1\nx := 1 = 2\ny := 1 ÷ 2");
 
         Assert.NotEmpty(program.Errors);
         Assert.All(program.Errors, error => Assert.False(string.IsNullOrEmpty(error.AntlrMessage)));
