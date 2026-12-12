@@ -99,6 +99,18 @@ public class SemanticPredicateParsing
             "abs(hDev(f, g))",
             "abs(x + y) * f",
             "floor(abs(x))",
+            // a sign belongs to the operand it precedes, a curve included: f + (-g)
+            "f + -g",
+            "f - -g",
+            "f + +g",
+            "f + - -g",
+            "f /\\ -g",
+            "f * -g",
+            "f / -g",
+            "f + x * -g",
+            "f - x - -g",
+            "f + -x * g",
+            "f + y * -g + x",
         }.ToXUnitTestCases();
 
     [Theory]

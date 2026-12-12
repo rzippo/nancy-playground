@@ -271,6 +271,7 @@ public class CurveParsing
     public static IEnumerable<object[]> MixedScalarCurveOperatorTestCases =>
         new List<(string mppg, Curve expected)>
         {
+            ("f + -g", BucketFunction().Addition(ServiceCurve().Negate())),
             ("f * 5", BucketFunction().Scale(new Rational(5))),
             ("5 * f", BucketFunction().Scale(new Rational(5))),
             ("f / 5", BucketFunction().Scale(new Rational(1, 5))),
