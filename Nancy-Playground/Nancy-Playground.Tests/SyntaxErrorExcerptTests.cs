@@ -1,3 +1,4 @@
+using Spectre.Console;
 using System.Text;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
@@ -87,6 +88,24 @@ public class SyntaxErrorExcerptTests
 
         Assert.Contains("zzz", console.Output);
         Assert.Equal(expectPreviousLine, console.Output.Contains("a := 1"));
+    }
+
+    /// <summary>Pairs text with its width in terminal cells.</summary>
+    public static TheoryData<string, int> Widths => new()
+    {
+        { "😀😀", 4 }, { "𝄞", "𝄞".GetCellWidth() }, { "e\u0301", 1 }, { "\t", 4 }
+    };
+
+    /// <summary>Checks that the caret under the invalid character follows the displayed prefix.</summary>
+    [Theory]
+    [MemberData(nameof(Widths))]
+    public void CaretFollowsTheDisplayedText(string text, int width)
+    {
+        var output = Run($"print(\"{text}\") @");
+        var lines = output.ReplaceLineEndings("\n").Split('\n');
+        var index = Array.FindIndex(lines, line => line.Contains($"print(\"{text.Replace("\t", "    ")}\") @"));
+        Assert.True(index >= 0);
+        Assert.Equal("\t   " + new string(' ', 10 + width) + "^", lines[index + 1]);
     }
 
     private static string Run(string program)

@@ -74,6 +74,7 @@ public class ErrorMatcherTests
         "@ := 1",
         "ab@ := 1",
         "a@b := 1",
+        "a😀b := 1",
         "f := bucket(2, 5)\nplot(f, out=\"x)",
         // a constant of the syntax written with the brackets every other constructor takes
         "f := zero()",
