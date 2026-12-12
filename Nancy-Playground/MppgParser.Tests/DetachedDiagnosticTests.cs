@@ -30,10 +30,11 @@ public class DetachedDiagnosticTests
     }
 
     /// <summary>Checks that an unrecognized character is reported by the lexer.</summary>
-    [Fact]
-    public void UnknownCharacterProducesALexerError()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void UnknownCharacterProducesALexerError(DiagnosticParse diagnostics)
     {
-        Assert.IsType<LexerError>(Program.FromText("x := 1 @ 2").Errors[0].Source);
+        Assert.IsType<LexerError>(Program.FromText("x := 1 @ 2", null, diagnostics: diagnostics).Errors[0].Source);
     }
 
     /// <summary>Checks that reports share a snapshot until a declaration changes the type of a name.</summary>
@@ -63,10 +64,11 @@ public class DetachedDiagnosticTests
     }
 
     /// <summary>Checks the original lines and column.</summary>
-    [Fact]
-    public void DiagnosticKeepsRawExcerptsAndColumn()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void DiagnosticKeepsRawExcerptsAndColumn(DiagnosticParse diagnostics)
     {
-        var error = Assert.Single(Program.FromText("  x := 1\n\tbad := missing + 1").Errors);
+        var error = Assert.Single(Program.FromText("  x := 1\n\tbad := missing + 1", null, diagnostics: diagnostics).Errors);
         Assert.Equal("\tbad := missing + 1", error.SourceLine);
         Assert.Equal("  x := 1", error.PreviousLine);
         Assert.Equal(8, error.Column);

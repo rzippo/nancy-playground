@@ -85,17 +85,22 @@ public class SourceSpanProgramTests
         "x := 1\n#!syntax version 1.0\ny := x + 1",
         "x := 1\u2028\tbad := missing + 1\u2029y := x + 2",
         "> comment\nx := 1\nx",
+        "f := bucket(2, 5)\ng := (f (f))",
     };
+
+    /// <summary>Cases from <see cref="Programs"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ProgramsForEachParse => DiagnosticParses.Cross(Programs);
 
     /// <summary>Checks whole and streaming parses of the same program.</summary>
     [Theory]
-    [MemberData(nameof(Programs))]
-    public void StreamingMatchesWholeTreeConstruction(string source)
+    [MemberData(nameof(ProgramsForEachParse))]
+    public void StreamingMatchesWholeTreeConstruction(string source, DiagnosticParse diagnostics)
     {
-        var parse = MppgParsing.Create(source, ErrorRecovery.CollectAll);
+        var streamed = Program.FromText(source, null, diagnostics: diagnostics);
+        var parse = MppgParsing.Create(source, ErrorRecovery.CollectAll,
+            typedNames: streamed.Errors.Count == 0 || diagnostics == DiagnosticParse.TypedParse);
         var root = parse.Parser.program();
         var whole = Program.FromTree(root, parse.Errors, parse.DeclaredSyntaxVersion) with { Errors = parse.Errors };
-        var streamed = Program.FromText(source);
         Assert.Equal(Snapshot(whole), Snapshot(streamed));
         Assert.Equal(MppgParsing.NormalizeLineEndings(source), streamed.Text);
         Assert.Equal(0, streamed.ProgramCounter);
@@ -109,12 +114,15 @@ public class SourceSpanProgramTests
         "#!syntax version@ \"1.2\nfloor := 1\nfloor",
     };
 
+    /// <summary>Cases from <see cref="Directives"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> DirectivesForEachParse => DiagnosticParses.Cross(Directives);
+
     /// <summary>Checks directive errors on recovered preamble statements.</summary>
     [Theory]
-    [MemberData(nameof(Directives))]
-    public void LateDirectiveErrorsApplyToRecoveredPreambleStatements(string source)
+    [MemberData(nameof(DirectivesForEachParse))]
+    public void LateDirectiveErrorsApplyToRecoveredPreambleStatements(string source, DiagnosticParse diagnostics)
     {
-        var program = Program.FromText(source);
+        var program = Program.FromText(source, null, diagnostics: diagnostics);
         var statement = Assert.IsType<SyntaxErrorStatement>(program.Statements[0]);
         Assert.Equal(1, statement.Line);
         Assert.Same(program.Errors[0], statement.SyntaxError);

@@ -61,19 +61,28 @@ public class ComparisonAssertionTests
         Assert.Equal(expected, program.ExecuteToStringOutput().Last());
     }
 
+    /// <summary>Inputs for <see cref="AComparisonIsNotAnExpressionOutsideAssert"/>.</summary>
+    public static TheoryData<string> ComparisonOperatorsCases => new()
+    {
+        "=",
+        "!=",
+        "<",
+        "<=",
+        ">",
+        ">=",
+    };
+
+    /// <summary>Cases from <see cref="ComparisonOperatorsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ComparisonOperatorsCasesForEachParse => DiagnosticParses.Cross(ComparisonOperatorsCases);
+
     /// <summary>
     /// A comparison is an assertion operand, not an expression: outside <c>assert</c> all six are refused, as they are in RTaW.
     /// </summary>
     [Theory]
-    [InlineData("=")]
-    [InlineData("!=")]
-    [InlineData("<")]
-    [InlineData("<=")]
-    [InlineData(">")]
-    [InlineData(">=")]
-    public void AComparisonIsNotAnExpressionOutsideAssert(string op)
+    [MemberData(nameof(ComparisonOperatorsCasesForEachParse))]
+    public void AComparisonIsNotAnExpressionOutsideAssert(string op, DiagnosticParse diagnostics)
     {
-        var program = Program.FromText($"x := 1 {op} 2");
+        var program = Program.FromText($"x := 1 {op} 2", null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Contains(program.Statements, s => s is SyntaxErrorStatement);

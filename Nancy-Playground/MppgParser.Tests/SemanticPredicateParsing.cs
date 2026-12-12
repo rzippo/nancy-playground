@@ -682,10 +682,10 @@ public class SemanticPredicateParsing
         }.ToXUnitTestCases();
 
     [Theory]
-    [MemberData(nameof(UnknownVariableReferenceProgramCases))]
-    public void ProgramRejectsUnknownVariableReferences(string mppg)
+    [MemberData(nameof(UnknownVariableReferenceProgramCasesForEachParse))]
+    public void ProgramRejectsUnknownVariableReferences(string mppg, DiagnosticParse diagnostics)
     {
-        var program = Program.FromText(mppg);
+        var program = Program.FromText(mppg, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors.Select(error => error.ToString(verbose: true)));
     }
@@ -772,15 +772,15 @@ public class SemanticPredicateParsing
         }.ToXUnitTestCases();
 
     [Theory]
-    [MemberData(nameof(UnknownPlotOptionNames))]
-    public void UnknownPlotOptionNamesAreStillRejected(string name)
+    [MemberData(nameof(UnknownPlotOptionNamesForEachParse))]
+    public void UnknownPlotOptionNamesAreStillRejected(string name, DiagnosticParse diagnostics)
     {
         var mppg = $"""
             f := bucket(2, 3)
             plot(f, {name} = "x")
             """;
 
-        var program = Program.FromText(mppg);
+        var program = Program.FromText(mppg, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors.Select(error => error.ToString(verbose: true)));
     }
@@ -1091,4 +1091,9 @@ public class SemanticPredicateParsing
         var context = parser.expression();
         return (context, tokenStream.LA(1), errors);
     }
+
+    /// <summary>Cases from <see cref="UnknownVariableReferenceProgramCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> UnknownVariableReferenceProgramCasesForEachParse => DiagnosticParses.Cross(UnknownVariableReferenceProgramCases);
+    /// <summary>Cases from <see cref="UnknownPlotOptionNames"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> UnknownPlotOptionNamesForEachParse => DiagnosticParses.Cross(UnknownPlotOptionNames);
 }

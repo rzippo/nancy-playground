@@ -122,21 +122,30 @@ public class PropertyAssertionTests
         Assert.Equal("7", program.ExecuteToStringOutput().Last());
     }
 
+    /// <summary>Inputs for <see cref="PropertyAssertionRequiresVersion1_4"/>.</summary>
+    public static TheoryData<string> PropertyVersionsCases => new()
+    {
+        "1.0",
+        "1.3",
+    };
+
+    /// <summary>Cases from <see cref="PropertyVersionsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> PropertyVersionsCasesForEachParse => DiagnosticParses.Cross(PropertyVersionsCases);
+
     /// <summary>
     /// The property form still requires 1.4, even though 'is' and 'not' are never reserved: an older
     /// version has no assertionTail alternative for them, so 'is' there falls through to a plain,
     /// undeclared variable reference rather than silently being accepted.
     /// </summary>
     [Theory]
-    [InlineData("1.0")]
-    [InlineData("1.3")]
-    public void PropertyAssertionRequiresVersion1_4(string version)
+    [MemberData(nameof(PropertyVersionsCasesForEachParse))]
+    public void PropertyAssertionRequiresVersion1_4(string version, DiagnosticParse diagnostics)
     {
         var program = Program.FromText($"""
             #!syntax version {version}
             {Declarations}
             assert(f is subadditive)
-            """);
+            """, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
     }
@@ -190,18 +199,27 @@ public class PropertyAssertionTests
         Assert.All(results, line => Assert.Equal("true", line));
     }
 
+    /// <summary>Inputs for <see cref="WordReusedWherePropertyNameIsExpectedIsRejected"/>.</summary>
+    public static TheoryData<string> InvalidPropertiesCases => new()
+    {
+        "is is is",
+        "not is not",
+        "is is not not",
+    };
+
+    /// <summary>Cases from <see cref="InvalidPropertiesCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> InvalidPropertiesCasesForEachParse => DiagnosticParses.Cross(InvalidPropertiesCases);
+
     /// <summary>
     /// A word reused where the property name itself is expected has no valid parse: 'is' and 'not'
     /// are never registered properties, so the slot after them must reject rather than silently
     /// match the wrong token.
     /// </summary>
     [Theory]
-    [InlineData("is is is")]
-    [InlineData("not is not")]
-    [InlineData("is is not not")]
-    public void WordReusedWherePropertyNameIsExpectedIsRejected(string assertion)
+    [MemberData(nameof(InvalidPropertiesCasesForEachParse))]
+    public void WordReusedWherePropertyNameIsExpectedIsRejected(string assertion, DiagnosticParse diagnostics)
     {
-        var program = Program.FromText($"{KeywordNamedVariables}\nassert({assertion})");
+        var program = Program.FromText($"{KeywordNamedVariables}\nassert({assertion})", null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
     }

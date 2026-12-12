@@ -7,10 +7,11 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 public class DiagnosticSourceCoordinatesTests
 {
     /// <summary>Checks the quoted source after a supplementary character on an earlier line.</summary>
-    [Fact]
-    public void ParserQuotesTheOffendingName()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ParserQuotesTheOffendingName(DiagnosticParse diagnostics)
     {
-        var error = Program.FromText("// 😀\ng := f + 1").Errors[0];
+        var error = Program.FromText("// 😀\ng := f + 1", null, diagnostics: diagnostics).Errors[0];
         Assert.Equal("no viable alternative at input 'f'", Assert.IsType<ParserError>(error.Source).ReadableMessage);
     }
 
@@ -46,10 +47,10 @@ public class DiagnosticSourceCoordinatesTests
 
     /// <summary>Checks the location and surrounding lines of an undeclared name.</summary>
     [Theory]
-    [MemberData(nameof(ParserInputs))]
-    public void ProgramErrorsPreserveTheirSourceLines(string text, int line, string source, string previous)
+    [MemberData(nameof(ParserInputsForEachParse))]
+    public void ProgramErrorsPreserveTheirSourceLines(string text, int line, string source, string previous, DiagnosticParse diagnostics)
     {
-        var error = Assert.Single(Program.FromText(text).Errors);
+        var error = Assert.Single(Program.FromText(text, null, diagnostics: diagnostics).Errors);
         Assert.Equal(line, error.Line);
         Assert.Equal(5, error.Column);
         Assert.Equal(source, error.SourceLine);
@@ -59,10 +60,10 @@ public class DiagnosticSourceCoordinatesTests
 
     /// <summary>Checks the source lines carried by a conversion exception.</summary>
     [Theory]
-    [MemberData(nameof(ParserInputs))]
-    public void ConversionErrorsPreserveTheirSourceLines(string text, int line, string source, string previous)
+    [MemberData(nameof(ParserInputsForEachParse))]
+    public void ConversionErrorsPreserveTheirSourceLines(string text, int line, string source, string previous, DiagnosticParse diagnostics)
     {
-        var exception = Assert.Throws<SyntaxErrorException>(() => Program.ToNancyCode(text));
+        var exception = Assert.Throws<SyntaxErrorException>(() => Program.ToNancyCode(text, diagnostics: diagnostics));
         var error = Assert.IsType<SyntaxErrorInfo>(exception.Error);
         Assert.Equal(line, error.Line);
         Assert.Equal(source, error.SourceLine);
@@ -80,10 +81,10 @@ public class DiagnosticSourceCoordinatesTests
 
     /// <summary>Checks the character and source lines reported by the lexer.</summary>
     [Theory]
-    [MemberData(nameof(LexerInputs))]
-    public void LexerErrorsPreserveCompleteCharacters(string text, int line, int column, string source, string? previous, string character)
+    [MemberData(nameof(LexerInputsForEachParse))]
+    public void LexerErrorsPreserveCompleteCharacters(string text, int line, int column, string source, string? previous, string character, DiagnosticParse diagnostics)
     {
-        var error = Assert.Single(Program.FromText(text).Errors, e => e.Type == SyntaxErrorInfo.ErrorType.Lexer);
+        var error = Assert.Single(Program.FromText(text, null, diagnostics: diagnostics).Errors, e => e.Type == SyntaxErrorInfo.ErrorType.Lexer);
         Assert.Equal(line, error.Line);
         Assert.Equal(column, error.Column);
         Assert.Equal(source, error.SourceLine);
@@ -92,31 +93,39 @@ public class DiagnosticSourceCoordinatesTests
     }
 
     /// <summary>Checks the code-point column after two supplementary characters in a statement.</summary>
-    [Fact]
-    public void StatementErrorsAfterSupplementaryCharactersKeepTheOffendingCharacter()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void StatementErrorsAfterSupplementaryCharactersKeepTheOffendingCharacter(DiagnosticParse diagnostics)
     {
-        var exception = Assert.Throws<SyntaxErrorException>(() => Statement.FromLine("print(\"😀😀\") @"));
+        var exception = Assert.Throws<SyntaxErrorException>(() => Statement.FromLine("print(\"😀😀\") @", null, SyntaxVersion.Latest, diagnostics: diagnostics));
         Assert.Equal("@", exception.Error?.OffendingText);
         Assert.Equal(12, exception.Error?.Column);
     }
 
     /// <summary>Checks the source lines of an unusable directive after a Unicode comment.</summary>
-    [Fact]
-    public void UnusableDirectiveAfterSupplementaryCharactersKeepsItsLine()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void UnusableDirectiveAfterSupplementaryCharactersKeepsItsLine(DiagnosticParse diagnostics)
     {
         var comment = "#!note " + string.Concat(Enumerable.Repeat("😀", 30));
-        var error = Assert.Single(Program.FromText(comment + "\n#!syntax version 99.0\nx := 1").Errors,
+        var error = Assert.Single(Program.FromText(comment + "\n#!syntax version 99.0\nx := 1", null, diagnostics: diagnostics).Errors,
             e => e.Type == SyntaxErrorInfo.ErrorType.Directive);
         Assert.Equal("#!syntax version 99.0", error.SourceLine);
         Assert.Equal(comment, error.PreviousLine);
         Assert.Equal(2, error.Line);
     }
 
+    /// <summary>Cases from <see cref="ParserInputs"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ParserInputsForEachParse => DiagnosticParses.Cross(ParserInputs());
+    /// <summary>Cases from <see cref="LexerInputs"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> LexerInputsForEachParse => DiagnosticParses.Cross(LexerInputs());
+
     /// <summary>Checks that a supplementary character inside a name is treated as one character.</summary>
-    [Fact]
-    public void ANameCanContainAnInvalidSupplementaryCharacter()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ANameCanContainAnInvalidSupplementaryCharacter(DiagnosticParse diagnostics)
     {
-        var error = Program.FromText("a😀b := 1").Errors[0];
+        var error = Program.FromText("a😀b := 1", null, diagnostics: diagnostics).Errors[0];
         Assert.Equal("'😀' is not a valid name", error.Message);
     }
 }

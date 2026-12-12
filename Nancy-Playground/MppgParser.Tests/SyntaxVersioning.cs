@@ -21,8 +21,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is PrintExpressionCommand { VariableName: "a" });
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsPrintExpression()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsPrintExpression(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -30,7 +31,7 @@ public class SyntaxVersioning
         printExpression(a)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -69,8 +70,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is PlotTikzCommand);
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsPlotTikz()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsPlotTikz(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -78,7 +80,7 @@ public class SyntaxVersioning
         plotTikz(f)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -106,10 +108,19 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is Assertion);
     }
 
+    /// <summary>Inputs for <see cref="PreambleShebangV1_0_RejectsStrictInequalityAssertions"/>.</summary>
+    public static TheoryData<string> StrictComparisonsCases => new()
+    {
+        "<",
+        ">",
+    };
+
+    /// <summary>Cases from <see cref="StrictComparisonsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> StrictComparisonsCasesForEachParse => DiagnosticParses.Cross(StrictComparisonsCases);
+
     [Theory]
-    [InlineData("<")]
-    [InlineData(">")]
-    public void PreambleShebangV1_0_RejectsStrictInequalityAssertions(string op)
+    [MemberData(nameof(StrictComparisonsCasesForEachParse))]
+    public void PreambleShebangV1_0_RejectsStrictInequalityAssertions(string op, DiagnosticParse diagnostics)
     {
         var programText = $"""
         #!syntax version 1.0
@@ -117,7 +128,7 @@ public class SyntaxVersioning
         assert(a {op} 3)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -203,18 +214,20 @@ public class SyntaxVersioning
         Assert.IsType<PlotTikzCommand>(statement);
     }
 
-    [Fact]
-    public void InteractiveMode_VersionV1_0_RejectsPlotTikz()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveMode_VersionV1_0_RejectsPlotTikz(DiagnosticParse diagnostics)
     {
         var state = new State();
         state.Add("f", Unipi.Nancy.Expressions.Expressions.FromCurve(
             new Unipi.Nancy.NetworkCalculus.RateLatencyServiceCurve(1, 3), "f"));
 
-        Assert.ThrowsAny<Exception>(() => Statement.FromLine("plotTikz(f)", state, SyntaxVersion.V1_0));
+        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine("plotTikz(f)", state, SyntaxVersion.V1_0, diagnostics: diagnostics));
     }
 
-    [Fact]
-    public void PreambleShebangV2_0_IsReported_AndStillParsesAsTheLatest()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV2_0_IsReported_AndStillParsesAsTheLatest(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 2.0
@@ -222,7 +235,7 @@ public class SyntaxVersioning
         printExpression(a)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         var error = Assert.Single(program.Errors);
         Assert.Contains("is not supported by this build", error.Message);
@@ -464,18 +477,19 @@ public class SyntaxVersioning
         Assert.Equal(new SyntaxVersion(1, 0), vds.Version);
     }
 
-    [Fact]
-    public void InteractiveMode_VersionDirective_SetsParserVersion()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveMode_VersionDirective_SetsParserVersion(DiagnosticParse diagnostics)
     {
         // Simulate interactive mode: first line sets version, next line uses it
         var state = new State();
 
         // Line 1: set version to 1.0
-        var vds = Statement.FromLine("#!syntax version 1.0");
+        var vds = Statement.FromLine("#!syntax version 1.0", null, SyntaxVersion.Latest, diagnostics: diagnostics);
         var version = Assert.IsType<VersionDirectiveStatement>(vds).Version!.Value;
 
         // Line 2: with version 1.0, printExpression should throw (predicate fails)
-        Assert.ThrowsAny<Exception>(() => Statement.FromLine("printExpression(x)", state, version));
+        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine("printExpression(x)", state, version, diagnostics: diagnostics));
     }
 
     [Fact]
@@ -488,13 +502,14 @@ public class SyntaxVersioning
         Assert.IsType<PrintExpressionCommand>(statement);
     }
 
-    [Fact]
-    public void InteractiveMode_VersionV1_0_RejectsPrintExpression()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveMode_VersionV1_0_RejectsPrintExpression(DiagnosticParse diagnostics)
     {
         var state = new State();
         state.Add("x", Unipi.Nancy.Expressions.Expressions.FromRational(1, "x"));
 
-        Assert.ThrowsAny<Exception>(() => Statement.FromLine("printExpression(x)", state, SyntaxVersion.V1_0));
+        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine("printExpression(x)", state, SyntaxVersion.V1_0, diagnostics: diagnostics));
     }
 
     // div is a legacy RTaW operator, which their 1.5.0 removed.
@@ -507,11 +522,12 @@ public class SyntaxVersioning
         Assert.IsAssignableFrom<Assignment>(statement);
     }
 
-    [Fact]
-    public void InteractiveMode_VersionV1_0_RejectsDiv()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveMode_VersionV1_0_RejectsDiv(DiagnosticParse diagnostics)
     {
-        var exception = Assert.ThrowsAny<Exception>(
-            () => Statement.FromLine("x := 4 div 2", new State(), SyntaxVersion.V1_0));
+        var exception = Assert.Throws<SyntaxErrorException>(
+            () => Statement.FromLine("x := 4 div 2", new State(), SyntaxVersion.V1_0, diagnostics: diagnostics));
 
         Assert.Contains("'div' is not an operation of syntax version 1.0", exception.Message);
     }
@@ -530,10 +546,19 @@ public class SyntaxVersioning
             Statement.FromLine("zDev(f, g)", state, SyntaxVersion.V1_2));
     }
 
+    /// <summary>Inputs for <see cref="InteractiveMode_VersionV1_0_RejectsZDev"/>.</summary>
+    public static TheoryData<string, string> ZDevCases => new()
+    {
+        { "zDev(f, g)", "'zDev' is not an operation of syntax version 1.0" },
+        { "zdev(f, g)", "'zdev' is not an operation of syntax version 1.0" },
+    };
+
+    /// <summary>Cases from <see cref="ZDevCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ZDevCasesForEachParse => DiagnosticParses.Cross(ZDevCases);
+
     [Theory]
-    [InlineData("zDev(f, g)", "'zDev' is not an operation of syntax version 1.0")]
-    [InlineData("zdev(f, g)", "'zdev' is not an operation of syntax version 1.0")]
-    public void InteractiveMode_VersionV1_0_RejectsZDev(string line, string expectedMessage)
+    [MemberData(nameof(ZDevCasesForEachParse))]
+    public void InteractiveMode_VersionV1_0_RejectsZDev(string line, string expectedMessage, DiagnosticParse diagnostics)
     {
         var state = new State();
         state.Add("f", Unipi.Nancy.Expressions.Expressions.FromCurve(
@@ -541,7 +566,7 @@ public class SyntaxVersioning
         state.Add("g", Unipi.Nancy.Expressions.Expressions.FromCurve(
             new Unipi.Nancy.NetworkCalculus.RateLatencyServiceCurve(1, 3), "g"));
 
-        var exception = Assert.ThrowsAny<Exception>(() => Statement.FromLine(line, state, SyntaxVersion.V1_0));
+        var exception = Assert.Throws<SyntaxErrorException>(() => Statement.FromLine(line, state, SyntaxVersion.V1_0, diagnostics: diagnostics));
 
         Assert.Contains(expectedMessage, exception.Message);
     }
@@ -561,8 +586,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is ExpressionCommand);
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsSubaddClosure()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsSubaddClosure(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -570,7 +596,7 @@ public class SyntaxVersioning
         subaddclosure(f)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -608,8 +634,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is ExpressionCommand);
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsSuperaddClosure()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsSuperaddClosure(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -617,7 +644,7 @@ public class SyntaxVersioning
         superaddclosure(f)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -655,8 +682,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is ExpressionCommand);
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsLowClosure()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsLowClosure(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -664,7 +692,7 @@ public class SyntaxVersioning
         lowclosure(f)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -702,8 +730,9 @@ public class SyntaxVersioning
         Assert.Contains(program.Statements, s => s is ExpressionCommand);
     }
 
-    [Fact]
-    public void PreambleShebangV1_0_RejectsNnLowClosure()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PreambleShebangV1_0_RejectsNnLowClosure(DiagnosticParse diagnostics)
     {
         const string programText = """
         #!syntax version 1.0
@@ -711,7 +740,7 @@ public class SyntaxVersioning
         nnlowclosure(f)
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
@@ -777,8 +806,8 @@ public class SyntaxVersioning
     }
 
     [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void VersionThatIntroducedIt_RejectsKeywordAsVariable(string keyword)
+    [MemberData(nameof(VersionedKeywordCasesForEachParse))]
+    public void VersionThatIntroducedIt_RejectsKeywordAsVariable(string keyword, DiagnosticParse diagnostics)
     {
         var introducedIn = VersionedKeywords.IntroducedIn[keyword];
         var programText = $"""
@@ -786,7 +815,7 @@ public class SyntaxVersioning
         {keyword} := 3
         """;
 
-        var program = Program.FromText(programText);
+        var program = Program.FromText(programText, null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
     }
@@ -794,33 +823,33 @@ public class SyntaxVersioning
     // A script written before a keyword existed fails on a name it was free to use, so the error has to
     // say which name that is and how to keep it, rather than only where the parse gave up.
     [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void KeywordUsedAsVariable_ErrorNamesItAndTheDirectiveToDeclare(string keyword)
+    [MemberData(nameof(VersionedKeywordCasesForEachParse))]
+    public void KeywordUsedAsVariable_ErrorNamesItAndTheDirectiveToDeclare(string keyword, DiagnosticParse diagnostics)
     {
         var introducedIn = VersionedKeywords.IntroducedIn[keyword];
         var keepsIt = introducedIn.Previous();
         Assert.NotNull(keepsIt);
 
-        var program = Program.FromText($"{keyword} := 3");
+        var program = Program.FromText($"{keyword} := 3", null, diagnostics: diagnostics);
 
         var error = Assert.Single(program.Errors, e => e.Hint is not null);
         Assert.Contains($"'{keyword}'", error.Hint!);
         Assert.Contains($"version {introducedIn}", error.Hint!);
         Assert.Contains($"#!syntax version {keepsIt}", error.Hint!);
         // and following the hint makes the program parse
-        Assert.Empty(Program.FromText($"#!syntax version {keepsIt}\n{keyword} := 3").Errors);
+        Assert.Empty(Program.FromText($"#!syntax version {keepsIt}\n{keyword} := 3", null, diagnostics: diagnostics).Errors);
     }
 
     [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void KeywordUsedAsVariable_InteractiveErrorCarriesTheSameHint(string keyword)
+    [MemberData(nameof(VersionedKeywordCasesForEachParse))]
+    public void KeywordUsedAsVariable_InteractiveErrorCarriesTheSameHint(string keyword, DiagnosticParse diagnostics)
     {
         var introducedIn = VersionedKeywords.IntroducedIn[keyword];
 
-        var exception = Assert.ThrowsAny<Exception>(
-            () => Statement.FromLine($"{keyword} := 3", new State(), introducedIn));
+        var exception = Assert.Throws<SyntaxErrorException>(
+            () => Statement.FromLine($"{keyword} := 3", new State(), introducedIn, diagnostics: diagnostics));
 
-        var error = Assert.IsType<SyntaxErrorException>(exception).Error;
+        var error = exception.Error;
         Assert.NotNull(error);
         Assert.Contains($"'{keyword}'", error.Hint!);
         Assert.Contains($"#!syntax version {introducedIn.Previous()}", error.Hint!);
@@ -828,13 +857,22 @@ public class SyntaxVersioning
 
     // A line that starts with something no statement can start with used to be read as an empty
     // statement, because the empty alternative matches without consuming anything.
-    [Theory]
-    [InlineData("mod := 3")]
-    [InlineData("mod 3")]
-    [InlineData(") := 3")]
-    public void InteractiveMode_LineThatNoStatementStartsWith_IsRejected(string line)
+    /// <summary>Inputs for <see cref="InteractiveMode_LineThatNoStatementStartsWith_IsRejected"/>.</summary>
+    public static TheoryData<string> InvalidStartsCases => new()
     {
-        Assert.ThrowsAny<Exception>(() => Statement.FromLine(line, new State(), SyntaxVersion.Latest));
+        "mod := 3",
+        "mod 3",
+        ") := 3",
+    };
+
+    /// <summary>Cases from <see cref="InvalidStartsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> InvalidStartsCasesForEachParse => DiagnosticParses.Cross(InvalidStartsCases);
+
+    [Theory]
+    [MemberData(nameof(InvalidStartsCasesForEachParse))]
+    public void InteractiveMode_LineThatNoStatementStartsWith_IsRejected(string line, DiagnosticParse diagnostics)
+    {
+        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine(line, new State(), SyntaxVersion.Latest, diagnostics: diagnostics));
     }
 
     [Fact]
@@ -847,10 +885,11 @@ public class SyntaxVersioning
 
     // The hint is about a name used where the syntax expects an operator or a command: a call of the
     // keyword that fails to parse for another reason is not that case.
-    [Fact]
-    public void KeywordUsedAsOperator_ErrorCarriesNoHint()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void KeywordUsedAsOperator_ErrorCarriesNoHint(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText("f := affine(1, 0)\nfloor(f");
+        var program = Program.FromText("f := affine(1, 0)\nfloor(f", null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
         Assert.All(program.Errors, error => Assert.Null(error.Hint));
@@ -900,8 +939,8 @@ public class SyntaxVersioning
     // The version is read by a predicate, and ANTLR does not cache a state it reached by traversing one, so the gating is never answered from that shared cache, which PredicateIsEvaluatedOnEveryLex pins.
     // What this holds is the version state staying on the instance, which is what would leak if it were made static.
     [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void GatingIsNotLeakedBetweenParsesOfDifferentVersions(string keyword)
+    [MemberData(nameof(VersionedKeywordCasesForEachParse))]
+    public void GatingIsNotLeakedBetweenParsesOfDifferentVersions(string keyword, DiagnosticParse diagnostics)
     {
         var introducedIn = VersionedKeywords.IntroducedIn[keyword];
 
@@ -915,12 +954,12 @@ public class SyntaxVersioning
         """;
 
         // keyword first, then variable
-        Assert.NotEmpty(Program.FromText(asKeyword).Errors);
-        Assert.Empty(Program.FromText(asVariable).Errors);
+        Assert.NotEmpty(Program.FromText(asKeyword, null, diagnostics: diagnostics).Errors);
+        Assert.Empty(Program.FromText(asVariable, null, diagnostics: diagnostics).Errors);
 
         // and the other way round
-        Assert.Empty(Program.FromText(asVariable).Errors);
-        Assert.NotEmpty(Program.FromText(asKeyword).Errors);
+        Assert.Empty(Program.FromText(asVariable, null, diagnostics: diagnostics).Errors);
+        Assert.NotEmpty(Program.FromText(asKeyword, null, diagnostics: diagnostics).Errors);
     }
 
     /// <summary>
@@ -974,13 +1013,13 @@ public class SyntaxVersioning
     }
 
     [Theory]
-    [MemberData(nameof(VersionedKeywordCases))]
-    public void InteractiveMode_VersionThatIntroducedIt_RejectsKeywordAsVariable(string keyword)
+    [MemberData(nameof(VersionedKeywordCasesForEachParse))]
+    public void InteractiveMode_VersionThatIntroducedIt_RejectsKeywordAsVariable(string keyword, DiagnosticParse diagnostics)
     {
         var introducedIn = VersionedKeywords.IntroducedIn[keyword];
 
-        Assert.ThrowsAny<Exception>(
-            () => Statement.FromLine($"{keyword} := 3", new State(), introducedIn));
+        Assert.Throws<SyntaxErrorException>(
+            () => Statement.FromLine($"{keyword} := 3", new State(), introducedIn, diagnostics: diagnostics));
     }
 
     // Applying a directive does not execute a statement, so it is not in the statement history:
@@ -1111,10 +1150,11 @@ public class SyntaxVersioning
     /// A version later than the latest gates the syntax as the latest, every predicate of the grammar
     /// being an "or later" one, so a script that declares one and parses needs nothing beyond it.
     /// </summary>
-    [Fact]
-    public void VersionLaterThanLatest_IsReported_AndSaysTheLatestWouldDo()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void VersionLaterThanLatest_IsReported_AndSaysTheLatestWouldDo(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText($"#!syntax version 1.{SyntaxVersion.Latest.Minor + 1}\na := 1");
+        var program = Program.FromText($"#!syntax version 1.{SyntaxVersion.Latest.Minor + 1}\na := 1", null, diagnostics: diagnostics);
 
         var error = Assert.Single(program.Errors);
         Assert.Equal(1, error.Line);
@@ -1122,10 +1162,11 @@ public class SyntaxVersioning
         Assert.Contains($"can declare '#!syntax version {SyntaxVersion.Latest}'", error.Hint);
     }
 
-    [Fact]
-    public void VersionLaterThanLatest_WithOtherErrors_SaysTheyMayBeItsConstructs()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void VersionLaterThanLatest_WithOtherErrors_SaysTheyMayBeItsConstructs(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText($"#!syntax version 1.{SyntaxVersion.Latest.Minor + 1}\na := 1\nb := ]");
+        var program = Program.FromText($"#!syntax version 1.{SyntaxVersion.Latest.Minor + 1}\na := 1\nb := ]", null, diagnostics: diagnostics);
 
         // the version comes first, being the cause of the errors a wrong gating produces
         Assert.Contains("is not supported by this build", program.Errors[0].Message);
@@ -1133,20 +1174,22 @@ public class SyntaxVersioning
         Assert.True(program.Errors.Count > 1);
     }
 
-    [Fact]
-    public void VersionThatNeverExisted_IsReportedWithTheKnownOnes()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void VersionThatNeverExisted_IsReportedWithTheKnownOnes(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText("#!syntax version 0.9\na := 1");
+        var program = Program.FromText("#!syntax version 0.9\na := 1", null, diagnostics: diagnostics);
 
         var error = program.Errors[0];
         Assert.Contains("0.9 is not a known version", error.Message);
         Assert.Contains(SyntaxVersion.Latest.ToString(), error.Message);
     }
 
-    [Fact]
-    public void MalformedVersionDirective_IsReportedRatherThanIgnored()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void MalformedVersionDirective_IsReportedRatherThanIgnored(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText("#!syntax version 1.x\na := 1");
+        var program = Program.FromText("#!syntax version 1.x\na := 1", null, diagnostics: diagnostics);
 
         var error = Assert.Single(program.Errors);
         Assert.Contains("is not a version directive", error.Message);
@@ -1164,10 +1207,11 @@ public class SyntaxVersioning
     // Program.FromText(text, syntaxVersion, force), what a --syntax-version/--syntax-version-forced
     // CLI option resolves to, without editing the file.
 
-    [Fact]
-    public void PassedVersion_FillsInWhereTheFileDeclaresNone()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PassedVersion_FillsInWhereTheFileDeclaresNone(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText("a := 1\nprintExpression(a)", new SyntaxVersion(1, 0));
+        var program = Program.FromText("a := 1\nprintExpression(a)", new SyntaxVersion(1, 0), diagnostics: diagnostics);
 
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
         Assert.NotEmpty(program.Errors);
@@ -1188,8 +1232,9 @@ public class SyntaxVersioning
         Assert.Empty(program.Errors);
     }
 
-    [Fact]
-    public void ForcedVersion_WinsOverTheFilesOwnDirective()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ForcedVersion_WinsOverTheFilesOwnDirective(DiagnosticParse diagnostics)
     {
         const string programText = """
             #!syntax version 1.1
@@ -1197,18 +1242,22 @@ public class SyntaxVersioning
             printExpression(a)
             """;
 
-        var program = Program.FromText(programText, new SyntaxVersion(1, 0), force: true);
+        var program = Program.FromText(programText, new SyntaxVersion(1, 0), force: true, diagnostics: diagnostics);
 
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
         Assert.NotEmpty(program.Errors);
     }
 
-    [Fact]
-    public void ForcedVersion_AppliesJustAsWellWhereTheFileDeclaresNone()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ForcedVersion_AppliesJustAsWellWhereTheFileDeclaresNone(DiagnosticParse diagnostics)
     {
-        var program = Program.FromText("a := 1\nprintExpression(a)", new SyntaxVersion(1, 0), force: true);
+        var program = Program.FromText("a := 1\nprintExpression(a)", new SyntaxVersion(1, 0), force: true, diagnostics: diagnostics);
 
         Assert.Equal(new SyntaxVersion(1, 0), program.SyntaxVersion);
         Assert.NotEmpty(program.Errors);
     }
+
+    /// <summary>Cases from <see cref="VersionedKeywordCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> VersionedKeywordCasesForEachParse => DiagnosticParses.Cross(VersionedKeywordCases);
 }

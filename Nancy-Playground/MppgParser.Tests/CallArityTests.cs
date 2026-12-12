@@ -96,11 +96,14 @@ public class CallArityTests
     /// One argument more does not, which is what makes the number above the whole of what the call takes.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Names))]
-    internal void OneArgumentMoreDoesNot(string call)
+    [MemberData(nameof(NamesForEachParse))]
+    internal void OneArgumentMoreDoesNot(string call, DiagnosticParse diagnostics)
     {
-        var program = MppgParser.Program.FromText(Program(call, Arguments[call].Append(Arguments[call][^1])));
+        var program = MppgParser.Program.FromText(Program(call, Arguments[call].Append(Arguments[call][^1])), null, diagnostics: diagnostics);
 
         Assert.NotEmpty(program.Errors);
     }
+
+    /// <summary>Cases from <see cref="Names"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> NamesForEachParse => DiagnosticParses.Cross(Names);
 }

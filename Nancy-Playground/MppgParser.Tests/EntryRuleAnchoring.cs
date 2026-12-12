@@ -10,13 +10,22 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 /// </summary>
 public class EntryRuleAnchoring
 {
-    [Theory]
-    [InlineData("1 + 2 junk")]
-    [InlineData("1 + 2 )")]
-    [InlineData("1 + 2 3")]
-    public void ExpressionRejectsWhatFollowsIt(string expression)
+    /// <summary>Inputs for <see cref="ExpressionRejectsWhatFollowsIt"/>.</summary>
+    public static TheoryData<string> ExpressionSuffixesCases => new()
     {
-        Assert.ThrowsAny<Exception>(() => ExpressionParsing.Parse(expression, null));
+        "1 + 2 junk",
+        "1 + 2 )",
+        "1 + 2 3",
+    };
+
+    /// <summary>Cases from <see cref="ExpressionSuffixesCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ExpressionSuffixesCasesForEachParse => DiagnosticParses.Cross(ExpressionSuffixesCases);
+
+    [Theory]
+    [MemberData(nameof(ExpressionSuffixesCasesForEachParse))]
+    public void ExpressionRejectsWhatFollowsIt(string expression, DiagnosticParse diagnostics)
+    {
+        Assert.Throws<SyntaxErrorException>(() => ExpressionParsing.Parse(expression, null, diagnostics: diagnostics));
     }
 
     [Theory]
@@ -27,12 +36,21 @@ public class EntryRuleAnchoring
         Assert.NotNull(ExpressionParsing.Parse(expression, null));
     }
 
-    [Theory]
-    [InlineData("x := 1 2")]
-    [InlineData("x := 1 )")]
-    public void StatementRejectsWhatFollowsIt(string line)
+    /// <summary>Inputs for <see cref="StatementRejectsWhatFollowsIt"/>.</summary>
+    public static TheoryData<string> StatementSuffixesCases => new()
     {
-        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine(line));
+        "x := 1 2",
+        "x := 1 )",
+    };
+
+    /// <summary>Cases from <see cref="StatementSuffixesCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> StatementSuffixesCasesForEachParse => DiagnosticParses.Cross(StatementSuffixesCases);
+
+    [Theory]
+    [MemberData(nameof(StatementSuffixesCasesForEachParse))]
+    public void StatementRejectsWhatFollowsIt(string line, DiagnosticParse diagnostics)
+    {
+        Assert.Throws<SyntaxErrorException>(() => Statement.FromLine(line, null, SyntaxVersion.Latest, diagnostics: diagnostics));
     }
 
     /// <summary>

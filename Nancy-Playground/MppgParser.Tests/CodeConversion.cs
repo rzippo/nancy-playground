@@ -1135,16 +1135,25 @@ public class CodeConversion
     // pow (1.3) is the probe, rather than printExpression: the legacy string visitor does not implement
     // printExpression at all, in any version, which would make a "did it convert" assertion meaningless.
 
+    /// <summary>Inputs for <see cref="ToNancyCodeSyntaxVersionFillsInWhereTheTextDeclaresNone"/>.</summary>
+    public static TheoryData<bool> FallbackVersionsCases => new()
+    {
+        false,
+        true,
+    };
+
+    /// <summary>Cases from <see cref="FallbackVersionsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> FallbackVersionsCasesForEachParse => DiagnosticParses.Cross(FallbackVersionsCases);
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ToNancyCodeSyntaxVersionFillsInWhereTheTextDeclaresNone(bool useCodeTrees)
+    [MemberData(nameof(FallbackVersionsCasesForEachParse))]
+    public void ToNancyCodeSyntaxVersionFillsInWhereTheTextDeclaresNone(bool useCodeTrees, DiagnosticParse diagnostics)
     {
         Assert.Throws<Exceptions.SyntaxErrorException>(() =>
             Program.ToNancyCode(
                 "x := pow(2, 3)",
                 useCodeTrees: useCodeTrees,
-                syntaxVersion: new SyntaxVersion(1, 2)));
+                syntaxVersion: new SyntaxVersion(1, 2), diagnostics: diagnostics));
     }
 
     [Theory]
@@ -1160,16 +1169,25 @@ public class CodeConversion
         Assert.Contains(code, line => line.Contains(".Pow("));
     }
 
+    /// <summary>Inputs for <see cref="ToNancyCodeForcedSyntaxVersionWinsOverTheTextsOwnDirective"/>.</summary>
+    public static TheoryData<bool> ForcedVersionsCases => new()
+    {
+        false,
+        true,
+    };
+
+    /// <summary>Cases from <see cref="ForcedVersionsCases"/> for each diagnostic parse.</summary>
+    public static IEnumerable<object?[]> ForcedVersionsCasesForEachParse => DiagnosticParses.Cross(ForcedVersionsCases);
+
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ToNancyCodeForcedSyntaxVersionWinsOverTheTextsOwnDirective(bool useCodeTrees)
+    [MemberData(nameof(ForcedVersionsCasesForEachParse))]
+    public void ToNancyCodeForcedSyntaxVersionWinsOverTheTextsOwnDirective(bool useCodeTrees, DiagnosticParse diagnostics)
     {
         Assert.Throws<Exceptions.SyntaxErrorException>(() =>
             Program.ToNancyCode(
                 "#!syntax version 1.3\nx := pow(2, 3)",
                 useCodeTrees: useCodeTrees,
                 syntaxVersion: new SyntaxVersion(1, 2),
-                force: true));
+                force: true, diagnostics: diagnostics));
     }
 }

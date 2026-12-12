@@ -101,12 +101,13 @@ public class UppFieldsParsing
         Assert.Empty(output.Warnings);
     }
 
-    [Fact]
-    public void AFunctionIsRejectedAsAField()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void AFunctionIsRejectedAsAField(DiagnosticParse diagnostics)
     {
         // a number expression position, as every constructor argument is: the parser rejects a function there
         var exception = Assert.ThrowsAny<Exception>(
-            () => ExpressionParsing.Parse($"upp({Period}, f, 5)", StateWithFunction()));
+            () => ExpressionParsing.Parse($"upp({Period}, f, 5)", StateWithFunction(), diagnostics: diagnostics));
 
         Assert.Contains("'f' is a function, which cannot stand here", exception.Message);
     }
