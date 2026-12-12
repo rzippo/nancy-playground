@@ -189,6 +189,7 @@ public class SemanticPredicateParsing
     {
         { "(x) + 1", "(f) + 1" },
         { "(f(1))", "(f(1 + 2) + f)" },
+        { "- - x", "- f" },
     };
 
     [Theory]
