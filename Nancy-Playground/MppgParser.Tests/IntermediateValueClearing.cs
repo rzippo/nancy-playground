@@ -77,6 +77,9 @@ public class IntermediateValueClearing
         { "d := hdev(f, g)\nplot(g, main = \"d=\" + d, gui = \"no\")", false, true },
         { "d := hdev(f, g)\nplot(g, xlim = [0, d], gui = \"no\")", true, false },
         { "d := hdev(f, g)\nplot(g, xlim = [0, d], gui = \"no\")", false, true },
+        { "assert(f is finite)", true, false },
+        { "assert(f is finite)", false, true },
+        { "assert(f is concave)", true, false },
         { "hdev(f, g)", true, false },
         { "hdev(f, g)", false, true },
     };
