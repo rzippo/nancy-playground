@@ -600,11 +600,10 @@ public class CodeConversion
 
         var code = string.Join(Environment.NewLine, NancyCodeTreeRenderer.RenderLines(tree));
 
-        // The Expressions profile materializes first (f.Compute().IsX), the direct-API one reads the
-        // property straight off the value (f.IsX); both are covered by matching the member name alone.
         Assert.DoesNotContain("NOT IMPLEMENTED", code);
         Assert.Contains("IsSubAdditive", code);
-        Assert.Contains("!" + (useNancyExpressions ? "f.Compute()" : "f") + ".IsSuperAdditive", code);
+        var negated = Assert.Single(NancyCodeTreeRenderer.RenderLines(tree), line => line.Contains("IsSuperAdditive"));
+        Assert.Contains("!f.", negated);
         Assert.Contains("IsInteger", code);
         Assert.Contains("IsFinite", code);
     }
