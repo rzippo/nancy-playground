@@ -119,6 +119,7 @@ public record class Assignment : Statement
             StatementText = Text,
             OutputText = VariableName,
             AssignedVariable = VariableName,
+            Generation = state.GetVariable(VariableName).Generation,
             Expression = Expression.NancyExpression,
             Time = sw.Elapsed,
             Warnings = Expression.ExecutionWarnings,

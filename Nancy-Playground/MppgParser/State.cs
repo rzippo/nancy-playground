@@ -1,4 +1,5 @@
 using Unipi.Nancy.Expressions;
+using Unipi.Nancy.Expressions.Visitors;
 using Unipi.Nancy.Playground.MppgParser.Statements;
 
 namespace Unipi.Nancy.Playground.MppgParser;
@@ -6,6 +7,9 @@ namespace Unipi.Nancy.Playground.MppgParser;
 /// <summary>
 /// The variables of a session, each holding the expression it was assigned.
 /// A name is either a function or a number, never both.
+/// Each variable has an assignment counter, called its generation, starting at one.
+/// Assigning to that name again increments its generation, even when the value is unchanged or its type changes.
+/// Only the current assignment is stored here; expressions that use an earlier assignment retain their references to it.
 /// </summary>
 public class State
 {
@@ -179,8 +183,10 @@ public class State
 
     /// <summary>
     /// Assigns a number to <paramref name="name"/>.
-    /// <paramref name="overwrite"/> allows an existing variable to be replaced, <paramref name="changeType"/> one that is a function.
+    /// <paramref name="overwrite"/> allows replacement of any existing binding.
+    /// When it is false, <paramref name="changeType"/> allows replacement only if the existing binding has the other type.
     /// </summary>
+    /// <exception cref="OverflowException">The variable has reached generation <see cref="int.MaxValue"/>; its stored expression is unchanged.</exception>
     public void StoreVariable(
         string name, 
         RationalExpression value, 
@@ -188,24 +194,26 @@ public class State
         bool changeType = false
     )
     {
-        if (FunctionVariables.ContainsKey(name))
-        {
-            if (!overwrite && !changeType)
-                throw new InvalidOperationException($"Variable {name} already exists as a function!");
-            else
-                FunctionVariables.Remove(name);
-        }
-
-        if (NumberVariables.ContainsKey(name) && !overwrite)
+        var hasFunction = FunctionVariables.TryGetValue(name, out var function);
+        var hasNumber = NumberVariables.TryGetValue(name, out var number);
+        if (hasFunction && !overwrite && !changeType)
+            throw new InvalidOperationException($"Variable {name} already exists as a function!");
+        if (hasNumber && !overwrite)
             throw new InvalidOperationException($"Variable {name} already exists!");
-        else
-            NumberVariables[name] = value.WithName(name);
+
+        var previousGeneration = function?.Generation ?? number?.Generation ?? 0;
+        var rename = new RenameRationalVisitor(name, checked(previousGeneration + 1));
+        value.Accept(rename);
+        FunctionVariables.Remove(name);
+        NumberVariables[name] = rename.Result;
     }
 
     /// <summary>
     /// Assigns a function to <paramref name="name"/>.
-    /// <paramref name="overwrite"/> allows an existing variable to be replaced, <paramref name="changeType"/> one that is a number.
+    /// <paramref name="overwrite"/> allows replacement of any existing binding.
+    /// When it is false, <paramref name="changeType"/> allows replacement only if the existing binding has the other type.
     /// </summary>
+    /// <exception cref="OverflowException">The variable has reached generation <see cref="int.MaxValue"/>; its stored expression is unchanged.</exception>
     public void StoreVariable(
         string name, 
         CurveExpression value, 
@@ -216,18 +224,18 @@ public class State
         if(string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Name cannot be null or whitespace.", nameof(name));
 
-        if (NumberVariables.ContainsKey(name))
-        {
-            if (!overwrite && !changeType)
-                throw new InvalidOperationException($"Variable {name} already exists as a number!");
-            else
-                NumberVariables.Remove(name);
-        }
-
-        if (FunctionVariables.ContainsKey(name) && !overwrite)
+        var hasFunction = FunctionVariables.TryGetValue(name, out var function);
+        var hasNumber = NumberVariables.TryGetValue(name, out var number);
+        if (hasNumber && !overwrite && !changeType)
+            throw new InvalidOperationException($"Variable {name} already exists as a number!");
+        if (hasFunction && !overwrite)
             throw new InvalidOperationException($"Variable {name} already exists!");
-        else
-            FunctionVariables[name] = value.WithName(name);
+
+        var previousGeneration = function?.Generation ?? number?.Generation ?? 0;
+        var rename = new RenameCurveVisitor(name, checked(previousGeneration + 1));
+        value.Accept(rename);
+        NumberVariables.Remove(name);
+        FunctionVariables[name] = rename.Result;
     }
 
     /// <summary>

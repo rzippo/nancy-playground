@@ -526,7 +526,8 @@ public partial class ExpressionVisitor
         return ie switch
         {
             // shortcut for negated literals
-            RationalNumberExpression rne => new RationalNumberExpression(-rne.Value),
+            RationalNumberExpression rne when rne.Generation == 0 && string.IsNullOrEmpty(rne.Name)
+                => new RationalNumberExpression(-rne.Value),
             RationalExpression re => re.Negate(), // todo: support - operator
             CurveExpression ce => ce.Negate(), // todo: support - operator
             _ => throw new Exception($"Invalid expression \"{context.GetJoinedText()}\"")
