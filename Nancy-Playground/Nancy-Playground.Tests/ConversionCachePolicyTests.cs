@@ -2,6 +2,8 @@ using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Spectre.Console.Cli.Testing;
+using Spectre.Console.Testing;
 using Unipi.Nancy.Expressions;
 using ParserProgram = Unipi.Nancy.Playground.MppgParser.Program;
 
@@ -206,6 +208,66 @@ public class ConversionCachePolicyTests
         Assert.Contains("731", string.Join("\n", program.ToNancyCode(true, false, policy)), StringComparison.Ordinal);
         Assert.Contains("731", string.Join("\n", program.ToNancyCode(true, true, policy)), StringComparison.Ordinal);
         Assert.Contains("731", program.ToNancyCodeTree(true, policy).ToFullString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The legacy-conversion flag paired with each explicit CLI cache mode.
+    /// </summary>
+    public static TheoryData<bool, CacheMode> CliPolicies => new()
+    {
+        { false, CacheMode.KeepAll },
+        { false, CacheMode.ClearIntermediates },
+        { true, CacheMode.KeepAll },
+        { true, CacheMode.ClearIntermediates }
+    };
+
+    /// <summary>
+    /// Checks that convert --use-expressions accepts either --cache KeepAll or --cache ClearIntermediates.
+    /// </summary>
+    /// <remarks>
+    /// Runs each option through the Roslyn syntax-tree converter and the legacy string converter.
+    /// Checks that the generated C# sets ClearOperandsWhenComputed to false for KeepAll and true for ClearIntermediates.
+    /// The generated program must compile and run successfully.
+    /// </remarks>
+    [Theory]
+    [MemberData(nameof(CliPolicies))]
+    public void ConvertAcceptsCachePoliciesForTheExpressionsTarget(bool legacy, CacheMode mode)
+    {
+        var directory = Directory.CreateTempSubdirectory("nancy-cache-convert-");
+        try
+        {
+            var input = Path.Combine(directory.FullName, "input.mppg");
+            var output = Path.Combine(directory.FullName, "output.cs");
+            File.WriteAllText(input, Declarations + "\nf");
+            var console = new TestConsole();
+            var app = new CommandAppTester(console: console);
+            app.Configure(config => config.AddCommand<ConvertCommand>("convert"));
+            var arguments = new List<string>
+            {
+                "convert", input, "--use-expressions", "--cache", mode.ToString(),
+                "--output-file", output, "--no-welcome"
+            };
+            if (legacy)
+                arguments.Add("--legacy-string-conversion");
+
+            var result = app.Run(arguments.ToArray());
+
+            Assert.True(result.ExitCode == 0, console.Output);
+            Assert.True(File.Exists(output));
+            var code = File.ReadAllLines(output);
+            var syntax = CSharpSyntaxTree.ParseText(SourceForCompilation(code), cancellationToken: TestContext.Current.CancellationToken).GetRoot(TestContext.Current.CancellationToken);
+            var policyValues = syntax.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                .Where(assignment => assignment.Left.ToString() == "ClearOperandsWhenComputed")
+                .Select(assignment => assignment.Right.ToString()).ToList();
+            Assert.NotEmpty(policyValues);
+            Assert.All(policyValues, value => Assert.Equal(mode == CacheMode.ClearIntermediates ? "true" : "false", value));
+            // Cache-state behavior is covered above; this checks CLI emission and execution of the resulting program.
+            Assert.Equal(0, CompileAndExecute(code, "return 0;"));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     /// <summary>
