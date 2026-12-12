@@ -20,6 +20,8 @@ internal sealed class ScalarCallArgumentsMatcher : IErrorMatcher<ParserError>
             && error.OperatorWithoutItsOperand is null
             && error.Tokens.Offending?.Text is ")" or ","
             && error.Expected.Count > 1
+            // where only the end of the statement fits, the parse has closed every call, and the token comes after the statement
+            && !error.Expected.AreOnlyTheEndOfTheStatement
             && CallArity.Says(error.EnclosingCall?.Text) is not null
             // the arity of a call the version in force does not have is beside the point
             && error.KeywordOfALaterVersion is null;
