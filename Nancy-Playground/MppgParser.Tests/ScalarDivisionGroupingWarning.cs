@@ -70,16 +70,23 @@ public class ScalarDivisionGroupingWarning
         Assert.Empty(statement.Warnings);
     }
 
-    /// <summary>
-    /// The warning names the chain it is about, so a line carrying several is still readable.
-    /// </summary>
-    [Fact]
-    public void TheWarningQuotesTheOffendingChain()
+    /// <summary>Pairs ambiguous divisions with the chain that should be quoted.</summary>
+    public static TheoryData<string, string> AmbiguousChains => new()
     {
-        var statement = Statement.FromLine("a := f / 1/2", StateWithVariables());
+        { "a := f / 1/2", "f / 1 / 2" },
+        { "a := 2 * f / 1/2", "2 * f / 1 / 2" },
+        { "a := g + f / 1/2", "f / 1 / 2" }
+    };
+
+    /// <summary>Checks which product chain the warning identifies.</summary>
+    [Theory]
+    [MemberData(nameof(AmbiguousChains))]
+    public void TheWarningQuotesTheOffendingChain(string source, string chain)
+    {
+        var statement = Statement.FromLine(source, StateWithVariables());
 
         var warning = Assert.Single(statement.Warnings);
-        Assert.Contains("f / 1 / 2", warning);
+        Assert.Contains($"\"{chain}\"", warning);
     }
 
     /// <summary>
