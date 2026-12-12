@@ -527,6 +527,22 @@ public class JsonTraceTests
         AssertReference(replay, replay[3].Operand, "$1", 1);
     }
 
+    /// <summary>Checks that tracing records the convolution and its result even when the negated property assertion can be answered without computing the convolution.</summary>
+    [Theory]
+    [MemberData(nameof(ExecutionOptions))]
+    public void ATracedPropertyRefersToTheComputedConvolution(RunMode? mode, CacheMode cache)
+    {
+        var (exit, records) = RunTrace("assert(bucket(2, 3) * bucket(3, 5) is not subadditive)", mode, cache);
+        Assert.Equal(0, exit);
+        Assert.Equal(["assignment", "propertyAssertion"], records.Select(r => (string?)r["kind"]));
+        var replay = new Replay(records);
+        AssertOperationAssignment(replay[0], "$1", 1, "ConvolutionExpression");
+        AssertReference(replay, replay[1].Operand, "$1", 1);
+        Assert.Equal("subadditive", (string?)records[1]["property"]);
+        Assert.True((bool)records[1]["negated"]!);
+        Assert.False((bool)records[1]["holds"]!);
+    }
+
     /// <summary>
     /// Checks that a plot records the curves it draws as references to their assignments, and that printing a variable, or how it was written, refers to its assignment.
     /// </summary>
