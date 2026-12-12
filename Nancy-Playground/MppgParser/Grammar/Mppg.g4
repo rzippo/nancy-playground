@@ -1,6 +1,6 @@
 grammar Mppg;
 
-tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
+tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, NUMBER_PLUS, FUNCTION_PLUS, NUMBER_MINUS, FUNCTION_MINUS, NUMBER_WEDGE, FUNCTION_WEDGE, NUMBER_VEE, FUNCTION_VEE, NUMBER_FLOOR, FUNCTION_FLOOR, NUMBER_CEIL, FUNCTION_CEIL }
 
 @lexer::members {
     // Syntax versioning.
@@ -199,7 +199,11 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
         _functionFreeBrackets = new();
         _functionFreeToLineEnd = new();
         _segments = new();
+        DeclarationGeneration++;
     }
+
+    // Changes whenever a declaration does, so that the typed view works out again a kind it gave under older declarations.
+    internal int DeclarationGeneration { get; private set; }
 
     // Scan results are keyed by absolute token index.
     // Where each bracket closes, or Unclosed where it does not close on its line: this depends on the tokens alone.
@@ -227,6 +231,19 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
         _functionFreeToLineEnd.Clear();
         _segments.Clear();
     }
+
+    // The scans the typed view asks for, each at the absolute index of the token it types.
+    // Whether the bracket opens a segment that names a function, as #functionBrackets decides it.
+    internal bool BracketContainsFunction(int absoluteIndex) =>
+        ExpressionSegmentContainsFunction(LookaheadIndex(absoluteIndex) + 1);
+
+    // Whether the argument of the floor or ceil call names a function, so that the call returns one.
+    internal bool TypePreservingCallContainsFunction(int absoluteIndex) =>
+        ExpressionSegmentContainsFunction(LookaheadIndex(absoluteIndex) + 2);
+
+    // Whether the sum operand after the operator names a function, as #functionSumSubMinMaxSuffix decides it.
+    internal bool SumOperandAfterContainsFunction(int absoluteIndex) =>
+        SumOperandContainsFunction(LookaheadIndex(absoluteIndex) + 1);
 
     public void SetVariableTypes(IEnumerable<KeyValuePair<string, VariableType>> variableTypes)
     {
@@ -541,13 +558,8 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             {
                 if (text != "+" && text != "-")
                     return false;
-                if (index != startIndex)
-                {
-                    var previous = TokenStream.LT(index - 1);
-                    if (!SignPrecursors.Contains(previous.Text) &&
-                        (IsName(previous.Type) || previous.Text is not ("comp" or "div" or "mod")))
-                        return false;
-                }
+                if (index != startIndex && !IsOperandStartAfter(TokenStream.LT(index - 1)))
+                    return false;
             }
 
             if (open.Count > 0 && text != ")" && IsExpressionDelimiter(token) && !open.Peek().Delimited)
@@ -587,10 +599,15 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
         }
     }
 
-    // The tokens after which an operand starts, rather than ends.
-    private static readonly HashSet<string> SignPrecursors = new()
+    // Whether an operand starts after the given token, rather than ends: after an operator, an opening bracket, a comma or a comparison.
+    // A '[' is not among them: after it a '(' opens the first point of a sequence.
+    internal static bool IsOperandStartAfter(IToken previous) =>
+        OperandPrecursors.Contains(previous.Text)
+        || !IsName(previous.Type) && (previous.Text == "comp" || previous.Text == "div" || previous.Text == "mod");
+
+    private static readonly HashSet<string> OperandPrecursors = new()
     {
-        "(", ",", "+", "-", "*", "/", "/\\", "\\/", "*_", "*^", "/_", "/^", "=", "!=", "<", "<=", ">", ">=",
+        ":=", "(", ",", "+", "-", "*", "/", "/\\", "\\/", "*_", "*^", "/_", "/^", "=", "!=", "<", "<=", ">", ">=",
     };
 
     private bool IsExpressionDelimiter(IToken token) =>
@@ -776,13 +793,13 @@ functionSumStart
     ;
 
 functionSumScalarTail
-    : op=(PLUS|MINUS|WEDGE|VEE) functionProductExpression #functionShiftMinMaxRev
+    : op=(PLUS|MINUS|WEDGE|VEE|FUNCTION_PLUS|FUNCTION_MINUS|FUNCTION_WEDGE|FUNCTION_VEE) functionProductExpression #functionShiftMinMaxRev
     | functionScalarFirstTail functionProductSuffix* #functionScalarFirstChain
     ;
 
 functionSumSuffix
-    : {SumOperandContainsFunction(2)}? op=(PLUS|MINUS|WEDGE|VEE) functionProductExpression #functionSumSubMinMaxSuffix
-    | op=(PLUS|MINUS|WEDGE|VEE) numberProductExpression #functionShiftMinMaxSuffix
+    : {SumOperandContainsFunction(2)}? op=(PLUS|MINUS|WEDGE|VEE|FUNCTION_PLUS|FUNCTION_MINUS|FUNCTION_WEDGE|FUNCTION_VEE) functionProductExpression #functionSumSubMinMaxSuffix
+    | op=(PLUS|MINUS|WEDGE|VEE|NUMBER_PLUS|NUMBER_MINUS|NUMBER_WEDGE|NUMBER_VEE) numberProductExpression #functionShiftMinMaxSuffix
     ;
 
 functionProductExpression
@@ -822,13 +839,14 @@ functionProductSuffix
     ;
 
 functionUnaryExpression
-    : PLUS functionUnaryExpression #functionPositive
-    | MINUS functionUnaryExpression #functionNegative
+    : (PLUS|NUMBER_PLUS|FUNCTION_PLUS) functionUnaryExpression #functionPositive
+    | (MINUS|NUMBER_MINUS|FUNCTION_MINUS) functionUnaryExpression #functionNegative
     | functionEnclosedExpression #functionEnclosedExpressionExp
     ;
 
 functionEnclosedExpression
-    : {ExpressionSegmentContainsFunction(2)}? '(' functionExpression ')' #functionBrackets
+    : FUNCTION_BRACKET functionExpression ')' #functionBrackets
+    | {ExpressionSegmentContainsFunction(2)}? '(' functionExpression ')' #functionBrackets
     | 'star' '(' functionExpression ')' #functionSubadditiveClosure
     | SUBADD_CLOSURE '(' functionExpression ')' #functionSubadditiveClosure
     | SUPERADD_CLOSURE '(' functionExpression ')' #functionSuperadditiveClosure
@@ -845,8 +863,8 @@ functionEnclosedExpression
     | 'left-ext' '(' functionExpression ')' #functionLeftExt
     | 'right-ext' '(' functionExpression ')' #functionRightExt
     // floor and ceil return the kind of their argument: these take a curve, and the scalar forms are alternatives of numberExpression.
-    | FLOOR '(' functionExpression ')' #functionFloor
-    | CEIL '(' functionExpression ')' #functionCeil
+    | (FLOOR|FUNCTION_FLOOR) '(' functionExpression ')' #functionFloor
+    | (CEIL|FUNCTION_CEIL) '(' functionExpression ')' #functionCeil
     | functionConstructor #functionConstructorExp
     | (FUNCTION_VARIABLE | {IsFunctionVariable(CurrentToken.Text)}? IDENTIFIER) #functionVariableExp
     ;
@@ -911,18 +929,19 @@ segmentLeftClosedRightClosed: '[' endpoint numberExpression? endpoint ']';
 // The same left edge as the product tier, so the scalar side of 1 + 2 + f is 1 + 2.
 // The sum stops before an operand that holds a curve, so the scalar side of 1 + 2 * f + g is 1.
 numberExpression
-    : numberExpression {!SumOperandContainsFunction(2)}? op=(PLUS|MINUS|WEDGE|VEE) numberProductExpression #numberSumSubMinMax
+    : numberExpression {!SumOperandContainsFunction(2)}? op=(PLUS|MINUS|WEDGE|VEE|NUMBER_PLUS|NUMBER_MINUS|NUMBER_WEDGE|NUMBER_VEE) numberProductExpression #numberSumSubMinMax
     | numberProductExpression #numberSumAtom
     ;
 
 numberEnclosedExpression
     : numberReturningfunctionOperation #encNumberReturningfunctionOperationExp
-    | FLOOR '(' numberExpression ')' #encNumberFloor
-    | CEIL '(' numberExpression ')' #encNumberCeil
+    | (FLOOR|NUMBER_FLOOR) '(' numberExpression ')' #encNumberFloor
+    | (CEIL|NUMBER_CEIL) '(' numberExpression ')' #encNumberCeil
     | ABS '(' numberExpression ')' #encNumberAbs
     | POW '(' numberExpression ',' numberExpression ')' #encNumberPow
     | GCD '(' numberExpression ',' numberExpression ')' #encNumberGcd
     | LCM '(' numberExpression ',' numberExpression ')' #encNumberLcm
+    | NUMBER_BRACKET numberExpression ')' #encNumberBrackets
     | {!(ExpressionSegmentContainsFunction(2))}? '(' numberExpression ')' #encNumberBrackets
     | (NUMBER_VARIABLE | {IsNumberVariable(CurrentToken.Text)}? IDENTIFIER) #encNumberVariableExp
     | numberLiteral #encNumberLiteralExp
@@ -941,11 +960,11 @@ numberProductExpression
 // A signed literal is one literal, -3; -x, -(x + y) and -f(3) take the sign alternatives.
 numberUnaryExpression
     : numberEnclosedExpression #numberUnaryAtom
-    | {!IsSignedNumberLiteralStart(1)}? PLUS numberUnaryExpression #numberPositive
-    | {!IsSignedNumberLiteralStart(1)}? MINUS numberUnaryExpression #numberNegative
+    | {!IsSignedNumberLiteralStart(1)}? (PLUS|NUMBER_PLUS|FUNCTION_PLUS) numberUnaryExpression #numberPositive
+    | {!IsSignedNumberLiteralStart(1)}? (MINUS|NUMBER_MINUS|FUNCTION_MINUS) numberUnaryExpression #numberNegative
     ;
 
-numberLiteral: (PLUS|MINUS)? NUMBER_ABS_LITERAL;
+numberLiteral: (PLUS|MINUS|NUMBER_PLUS|FUNCTION_PLUS|NUMBER_MINUS|FUNCTION_MINUS)? NUMBER_ABS_LITERAL;
 
 // Number-returning function operations
 numberReturningfunctionOperation
@@ -954,7 +973,7 @@ numberReturningfunctionOperation
     | functionVerticalDeviation
     | functionZDeviation;
 functionSample
-    : {IsFunctionVariable(CurrentToken.Text) && TokenStream.LT(2).Text == "("}? functionName '(' numberExpression (tilde='~'? side=(MINUS|PLUS))? ')'
+    : {IsFunctionVariable(CurrentToken.Text) && TokenStream.LT(2).Text == "("}? functionName '(' numberExpression (tilde='~'? side=(MINUS|PLUS|NUMBER_MINUS|FUNCTION_MINUS|NUMBER_PLUS|FUNCTION_PLUS))? ')'
     ;
 functionHorizontalDeviation : ('hDev'|'hdev') '(' functionExpression ',' functionExpression ')';
 functionVerticalDeviation : ('vDev'|'vdev') '(' functionExpression ',' functionExpression ')';
@@ -972,7 +991,7 @@ plotOption
     ;
 
 stringExpression
-    : stringExpression '+' stringExpression
+    : stringExpression (PLUS|NUMBER_PLUS|FUNCTION_PLUS) stringExpression
     | stringLiteral
     | stringVariable
     | numberLiteral;

@@ -164,8 +164,8 @@ internal static class MppgParsing
     /// per-line session version must not be re-opened by a stray directive.
     /// </param>
     /// <param name="typedNames">
-    /// True to give each declared name its kind as the parser reads it, which spares prediction its full-context fallbacks on operator chains;
-    /// false for the ordinary token stream, whose syntax errors are the ones reported, see <see cref="Read{T}"/>.
+    /// True to classify declared names, grouping brackets, sum operators, floor and ceil during lookahead.
+    /// False to use the ordinary stream for the diagnostics reported by <see cref="Read{T}"/>.
     /// </param>
     public static MppgParse Create(
         string text,
