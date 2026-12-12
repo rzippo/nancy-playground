@@ -82,7 +82,8 @@ public partial class MppgLexer : Lexer {
 	    // Keywords are gated since older scripts may use them as variable names.
 	    private int _syntaxVersionMajor = Unipi.Nancy.Playground.MppgParser.SyntaxVersion.Latest.Major;
 	    private int _syntaxVersionMinor = Unipi.Nancy.Playground.MppgParser.SyntaxVersion.Latest.Minor;
-	    private bool _versionDirectiveApplied = false;
+	    // True after SetSyntaxVersion or the first '#!syntax' token, even if that token is late or malformed.
+	    private bool _versionDirectiveSettled = false;
 
 	    // The index of the last character of the last line break consumed, or -1 before the first.
 	    // IsAtStartOfLine reads back only to it, rather than over the whole input, which would be quadratic.
@@ -97,7 +98,7 @@ public partial class MppgLexer : Lexer {
 	    {
 	        _syntaxVersionMajor = major;
 	        _syntaxVersionMinor = minor;
-	        _versionDirectiveApplied = true;
+	        _versionDirectiveSettled = true;
 	    }
 
 	    /// Sets the syntax version to assume where the input declares none, leaving a
@@ -113,9 +114,11 @@ public partial class MppgLexer : Lexer {
 	    /// Only the first directive of the program applies, and only if nothing but blanks precedes it, matching the preamble rule.
 	    private void TryApplyVersionDirective(string text)
 	    {
-	        if (_versionDirectiveApplied || !IsPrecededOnlyByBlanks())
+	        if (_versionDirectiveSettled)
 	            return;
-	        _versionDirectiveApplied = true;
+	        _versionDirectiveSettled = true;
+	        if (!IsPrecededOnlyByBlanks())
+	            return;
 
 	        if (Unipi.Nancy.Playground.MppgParser.SyntaxVersion.TryParseShebang(text, out var version))
 	        {
