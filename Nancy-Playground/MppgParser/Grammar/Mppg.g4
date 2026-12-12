@@ -261,6 +261,13 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             && TokenStream.LT(lookaheadIndex + 1).Text != "(";
     }
 
+    private bool IsSignedNumberLiteralStart(int lookaheadIndex)
+    {
+        var text = TokenStream.LT(lookaheadIndex).Text;
+        return (text == "+" || text == "-")
+            && TokenStream.LT(lookaheadIndex + 1).Type == NUMBER_ABS_LITERAL;
+    }
+
     private bool IsFunctionOperandStart(int lookaheadIndex)
     {
         var token = TokenStream.LT(lookaheadIndex);
@@ -831,12 +838,11 @@ numberProductExpression
     ;
 
 // The unary tier.
-// The atom comes first so that a signed literal stays one literal: -3 is the literal -3.
-// -x, -(x + y) and -f(3), which no literal can spell, take the sign alternatives.
+// A signed literal is one literal, -3; -x, -(x + y) and -f(3) take the sign alternatives.
 numberUnaryExpression
     : numberEnclosedExpression #numberUnaryAtom
-    | PLUS numberUnaryExpression #numberPositive
-    | MINUS numberUnaryExpression #numberNegative
+    | {!IsSignedNumberLiteralStart(1)}? PLUS numberUnaryExpression #numberPositive
+    | {!IsSignedNumberLiteralStart(1)}? MINUS numberUnaryExpression #numberNegative
     ;
 
 numberLiteral: (PLUS|MINUS)? NUMBER_ABS_LITERAL;
