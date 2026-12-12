@@ -714,4 +714,134 @@ public class JsonTraceTests
         Assert.NotNull(JObject.Parse(lines[^1])["result"]);
     }
 
+    /// <summary>
+    /// Checks that, without a path, the trace is written beside the script, named after it, and that the run still writes its ordinary output.
+    /// </summary>
+    [Fact]
+    public void TraceWithoutAPathIsWrittenBesideTheScript()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "hdev.mppg");
+            File.WriteAllText(path, "alpha := bucket(1, 2)\nbeta := ratency(3, 4)\nhDev(alpha, beta)");
+
+            var (exit, output) = Run(["run", path, "--output-trace", "--deterministic"]);
+
+            Assert.Equal(0, exit);
+            Assert.Contains("14/3", output);
+            var records = File.ReadAllLines(Path.Combine(directory.FullName, "hdev.trace.jsonl"))
+                .Select(JObject.Parse)
+                .ToArray();
+            Assert.Equal(["syntaxVersion", "assignment", "assignment", "assignment", "print"], records.Select(r => (string?)r["kind"]));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>
+    /// Checks that a trace with an explicit ExpressionsBased run mode is refused before the script is read, and writes no trace.
+    /// </summary>
+    [Fact]
+    public void TraceIsRefusedWithExpressionsBasedRunMode()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "script.mppg");
+            var tracePath = Path.Combine(directory.FullName, "script.trace.jsonl");
+
+            var (exit, output) = Run(["run", path, "--output-trace", tracePath, "--run-mode", "ExpressionsBased"]);
+
+            Assert.Equal(1, exit);
+            Assert.Contains("cannot be combined with --run-mode ExpressionsBased", output);
+            Assert.False(File.Exists(tracePath));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>
+    /// Checks that a trace path in a directory that does not exist gives exit code one before the script runs.
+    /// </summary>
+    [Fact]
+    public void AnUnwritableTracePathIsRefused()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "script.mppg");
+            File.WriteAllText(path, "x := 1\nx");
+
+            var (exit, output) = Run(["run", path, "--output-trace", Path.Combine(directory.FullName, "missing", "t.jsonl")]);
+
+            Assert.Equal(1, exit);
+            Assert.Contains("cannot write the trace", output);
+            Assert.DoesNotContain("x = 1", output);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>Checks that an explicit path replaces its old contents and leaves the default destination unused.</summary>
+    [Fact]
+    public void TheTraceReplacesTheSelectedFile()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "script.mppg");
+            var tracePath = Path.Combine(directory.FullName, "custom.jsonl");
+            File.WriteAllText(path, "x := 1");
+            File.WriteAllText(tracePath, new string('!', 4096));
+
+            var (exit, _) = Run(["run", path, "--output-trace", tracePath, "--deterministic"]);
+
+            Assert.Equal(0, exit);
+            Assert.False(File.Exists(Path.Combine(directory.FullName, "script.trace.jsonl")));
+            var records = File.ReadAllLines(tracePath).Select(JObject.Parse).ToArray();
+            Assert.Equal(["syntaxVersion", "assignment"], records.Select(r => (string?)r["kind"]));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>
+    /// Checks that a trace path naming the script itself is refused, and the script is left as it was.
+    /// </summary>
+    [Fact]
+    public void ATracePathNamingTheScriptIsRefused()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "script.mppg");
+            File.WriteAllText(path, "x := 1");
+
+            var (exit, output) = Run(["run", path, "--output-trace", Path.Combine(directory.FullName, ".", "script.mppg")]);
+
+            Assert.Equal(1, exit);
+            Assert.Contains("would overwrite the script", output);
+            Assert.Equal("x := 1", File.ReadAllText(path));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    /// <summary>
+    /// Checks that a missing input file gives exit code one and writes no trace.
+    /// </summary>
+    [Fact]
+    public void MissingInputFileWritesNoTrace()
+    {
+        var directory = Directory.CreateTempSubdirectory("trace-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "missing.mppg");
+            var tracePath = Path.Combine(directory.FullName, "missing.trace.jsonl");
+
+            var (exit, output) = Run(["run", path, "--output-trace", tracePath]);
+
+            Assert.Equal(1, exit);
+            Assert.Contains("file not found", output);
+            Assert.False(File.Exists(tracePath));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
 }
