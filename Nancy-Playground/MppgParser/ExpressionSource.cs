@@ -46,6 +46,7 @@ internal sealed class ExpressionSource
     public Grammar.ExpressionContext Parse()
     {
         var (parse, entry) = MppgParsing.Read(
+            DiagnosticParse.UntypedReparse,
             typedNames =>
             {
                 var created = MppgParsing.Create(source.Slice(start, end), ErrorRecovery.FirstError, version, typedNames: typedNames);

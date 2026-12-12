@@ -22,6 +22,28 @@ internal enum ErrorRecovery
 }
 
 /// <summary>
+/// Which parse reports the syntax errors of an invalid input.
+/// </summary>
+/// <remarks>
+/// An input is parsed first with typed names, which let prediction rule alternatives out earlier, and a valid one is parsed only once.
+/// The typed parse can fail at another token and in another rule than the ordinary one, so for some invalid inputs the two give different messages.
+/// </remarks>
+public enum DiagnosticParse
+{
+    /// <summary>
+    /// An invalid input is parsed again without typed names, and the errors are that parse's.
+    /// The typed pass stops at the first parser error.
+    /// Lexer errors are collected separately and also trigger a reparse.
+    /// </summary>
+    UntypedReparse,
+
+    /// <summary>
+    /// The errors are the typed parse's, which recovers from them as the caller asks; an invalid input is parsed once.
+    /// </summary>
+    TypedParse
+}
+
+/// <summary>
 /// Records which recovery the parser is reporting, a token it had to invent or one it had to drop, which [Parr13] §9.3 calls single-token insertion and single-token deletion.
 /// </summary>
 /// <remarks>
@@ -165,7 +187,7 @@ internal static class MppgParsing
     /// </param>
     /// <param name="typedNames">
     /// True to classify declared names, grouping brackets, sum operators, floor and ceil during lookahead.
-    /// False to use the ordinary stream for the diagnostics reported by <see cref="Read{T}"/>.
+    /// False for the ordinary token stream used by <see cref="DiagnosticParse.UntypedReparse"/>.
     /// </param>
     public static MppgParse Create(
         string text,
@@ -206,28 +228,37 @@ internal static class MppgParsing
     }
 
     /// <summary>
-    /// Applies <paramref name="read"/> to a parse with typed names and, where that parse reports a syntax error or fails, to an ordinary parse of the same input, whose result it returns.
+    /// Applies <paramref name="read"/> to a parse with typed names and, where that parse reports a syntax error or fails and <paramref name="diagnostics"/> asks for the ordinary parse's errors, to an ordinary parse of the same input, whose result it returns.
     /// </summary>
+    /// <param name="diagnostics">Which parse reports errors in an invalid program.</param>
     /// <param name="create">Builds a parse with or without typed names.</param>
     /// <param name="read">Parses and builds the result, throwing or collecting errors as the caller's recovery does.</param>
     /// <remarks>
+    /// Matchers read the tokens as written for either parse.
     /// Typed names can change where prediction fails and which error it reports.
-    /// If the typed parse records errors or the callback throws, the ordinary parse supplies the result or exception.
     /// </remarks>
-    public static T Read<T>(Func<bool, MppgParse> create, Func<MppgParse, T> read)
+    public static T Read<T>(DiagnosticParse diagnostics, Func<bool, MppgParse> create, Func<MppgParse, T> read)
     {
-        var typed = create(true);
-        try
+        if (diagnostics == DiagnosticParse.TypedParse)
         {
-            var result = read(typed);
-            if (typed.Errors.Count == 0)
-                return result;
+            return read(create(true));
         }
-        catch (Exception)
+        else
         {
-            // the ordinary parse below decides what the input's error is
-        }
+            var typed = create(true);
+            typed.Parser.ErrorHandler = new ReportingBailErrorStrategy();
+            try
+            {
+                var result = read(typed);
+                if (typed.Errors.Count == 0)
+                    return result;
+            }
+            catch (Exception)
+            {
+                // the ordinary parse below decides what the input's error is
+            }
 
-        return read(create(false));
+            return read(create(false));
+        }
     }
 }

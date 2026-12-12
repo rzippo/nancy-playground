@@ -105,13 +105,22 @@ public record class Program
     /// is read with where it declares no version of its own, or, with <paramref name="force"/>, instead
     /// of whatever version it does declare.
     /// </summary>
-    public static Program FromText(string text, SyntaxVersion? syntaxVersion, bool force = false)
+    /// <param name="text">The program to parse.</param>
+    /// <param name="syntaxVersion">The version to read the text with.</param>
+    /// <param name="force">True to override a '#!syntax version' directive the text has with <paramref name="syntaxVersion"/>.</param>
+    /// <param name="diagnostics">Which parse reports the errors of an invalid program.</param>
+    public static Program FromText(
+        string text,
+        SyntaxVersion? syntaxVersion,
+        bool force = false,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
     {
         // normalized here as well as in the parse, so the text the program carries and the text it was read
         // from are the same: convert and export write it back out.
         text = MppgParsing.NormalizeLineEndings(text);
 
         return MppgParsing.Read(
+            diagnostics,
             typedNames => MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force, typedNames: typedNames),
             parse =>
             {
@@ -310,6 +319,7 @@ public record class Program
     /// <param name="useCodeTrees">True to emit through the provisional Roslyn syntax-tree generator.</param>
     /// <param name="syntaxVersion">The version to read the text with, either as what it is read with where it declares none of its own, or, with <paramref name="force"/>, instead of whatever it does declare.</param>
     /// <param name="force">True to override a '#!syntax version' directive the text has with <paramref name="syntaxVersion"/>, rather than only filling in where it has none.</param>
+    /// <param name="diagnostics">Which parse reports errors in an invalid program.</param>
     /// <returns>The lines of the generated program.</returns>
     /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
     public static List<string> ToNancyCode(
@@ -317,9 +327,10 @@ public record class Program
         bool useNancyExpressions = false,
         bool useCodeTrees = false,
         SyntaxVersion? syntaxVersion = null,
-        bool force = false
+        bool force = false,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse
     )
-        => ToNancyCode(text, useNancyExpressions, useCodeTrees, syntaxVersion, force, cacheSettings: null);
+        => ToNancyCode(text, useNancyExpressions, useCodeTrees, syntaxVersion, force, cacheSettings: null, diagnostics);
 
     /// <summary>
     /// Converts MPPG program text to code with a cache policy for generated Nancy.Expressions evaluations.
@@ -330,6 +341,7 @@ public record class Program
     /// <param name="syntaxVersion">The syntax version used when none is declared, or forced when requested.</param>
     /// <param name="force">True to override the declared syntax version.</param>
     /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <param name="diagnostics">Which parse reports errors in an invalid program.</param>
     /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
     /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
     public static List<string> ToNancyCode(
@@ -338,17 +350,19 @@ public record class Program
         bool useCodeTrees,
         SyntaxVersion? syntaxVersion,
         bool force,
-        CacheSettings? cacheSettings)
+        CacheSettings? cacheSettings,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
     {
         if (cacheSettings is not null && !useNancyExpressions)
             throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
         if (useCodeTrees)
         {
-            return NancyCodeTreeRenderer.RenderLines(ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings));
+            return NancyCodeTreeRenderer.RenderLines(ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings, diagnostics));
         }
         else
         {
             var (parse, programContext) = MppgParsing.Read(
+                diagnostics,
                 typedNames => MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force, typedNames: typedNames),
                 static parse => (parse, parse.ParseOrThrow(static parser => parser.program())));
             MppgBaseVisitor<List<string>> visitor = useNancyExpressions
@@ -367,15 +381,17 @@ public record class Program
     /// <param name="useNancyExpressions">True to emit code that builds expressions with Unipi.Nancy.Expressions, false for the Nancy API, which computes values.</param>
     /// <param name="syntaxVersion">The version to read the text with, either as what it is read with where it declares none of its own, or, with <paramref name="force"/>, instead of whatever it does declare.</param>
     /// <param name="force">True to override a '#!syntax version' directive the text has with <paramref name="syntaxVersion"/>, rather than only filling in where it has none.</param>
+    /// <param name="diagnostics">Which parse reports errors in an invalid program.</param>
     /// <returns>The generated C# program as a Roslyn compilation unit.</returns>
     /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
     public static CompilationUnitSyntax ToNancyCodeTree(
         string text,
         bool useNancyExpressions = false,
         SyntaxVersion? syntaxVersion = null,
-        bool force = false
+        bool force = false,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse
     )
-        => ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings: null);
+        => ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings: null, diagnostics);
 
     /// <summary>
     /// Converts MPPG program text to a C# syntax tree with a cache policy for generated Nancy.Expressions evaluations.
@@ -385,6 +401,7 @@ public record class Program
     /// <param name="syntaxVersion">The syntax version used when none is declared, or forced when requested.</param>
     /// <param name="force">True to override the declared syntax version.</param>
     /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <param name="diagnostics">Which parse reports errors in an invalid program.</param>
     /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
     /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
     public static CompilationUnitSyntax ToNancyCodeTree(
@@ -392,11 +409,13 @@ public record class Program
         bool useNancyExpressions,
         SyntaxVersion? syntaxVersion,
         bool force,
-        CacheSettings? cacheSettings)
+        CacheSettings? cacheSettings,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
     {
         if (cacheSettings is not null && !useNancyExpressions)
             throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
         var (parse, programContext) = MppgParsing.Read(
+            diagnostics,
             typedNames => MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force, typedNames: typedNames),
             static parse => (parse, parse.ParseOrThrow(static parser => parser.program())));
         var compilationUnit = useNancyExpressions

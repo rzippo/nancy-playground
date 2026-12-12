@@ -56,10 +56,19 @@ public abstract record class Statement
     /// <summary>
     /// Parses one line, on its own, against <paramref name="syntaxVersion"/>.
     /// </summary>
-    public static Statement FromLine(string line, State? state, SyntaxVersion syntaxVersion)
+    /// <param name="line">The line to parse.</param>
+    /// <param name="state">The variables of the session, whose types seed the parser.</param>
+    /// <param name="syntaxVersion">The version to parse with.</param>
+    /// <param name="diagnostics">Which parse reports the error of an invalid line.</param>
+    public static Statement FromLine(
+        string line,
+        State? state,
+        SyntaxVersion syntaxVersion,
+        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
     {
         // the entry rule is anchored at EOF, so input left over on the line is reported by the parser
         var entry = MppgParsing.Read(
+            diagnostics,
             typedNames => MppgParsing.Create(line, ErrorRecovery.FirstError, syntaxVersion, state, typedNames: typedNames),
             static parse => parse.ParseOrThrow(static parser => parser.statementEntry()));
         var context = entry.statementLine().statement();
