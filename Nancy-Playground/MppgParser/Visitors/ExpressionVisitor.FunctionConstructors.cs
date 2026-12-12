@@ -352,7 +352,8 @@ public partial class ExpressionVisitor
 
             t = isPointAffine ? lastPoint.Time : lastPoint.Time + 1;
             d = 1;
-            c = lastSegment.IsInfinite ? 0 : lastSegment.LeftLimitAtEndTime - lastSegment.RightLimitAtStartTime;
+            // The final segment may be longer than one period.
+            c = lastSegment.IsInfinite ? 0 : lastSegment.Slope * d;
         }
         else // right-closed
         {
@@ -375,7 +376,8 @@ public partial class ExpressionVisitor
 
             t = isPointAffine ? lastPoint.Time : lastPoint.Time + 1;
             d = 1;
-            c = lastSegment.IsInfinite ? 0 : lastSegment.LeftLimitAtEndTime - lastSegment.RightLimitAtStartTime;
+            // The final segment may be longer than one period.
+            c = lastSegment.IsInfinite ? 0 : lastSegment.Slope * d;
         }
 
         var curve = new Curve(
