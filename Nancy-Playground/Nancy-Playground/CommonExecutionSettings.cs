@@ -17,12 +17,11 @@ public class CommonExecutionSettings : CommandSettings
         = Cli.OutputMode.NancyNew;
     
     /// <summary>
-    /// When the computations are performed, i.e. at each statement or only where a value is needed.
+    /// When the computations are performed, i.e. at each statement or only where a value is needed; null when not given, which means <see cref="Cli.RunMode.ExpressionsBased"/> unless an option implies another mode, as <c>run --output-trace</c> implies <see cref="Cli.RunMode.PerStatement"/>.
     /// </summary>
     [CommandOption("-r|--run-mode")]
     [Description("How the computations are performed. Available options are PerStatement (computes the result of each line as it comes), ExpressionsBased (computes only as needed, e.g. for plots and value prints). Default: ExpressionsBased.")]
     public RunMode? RunMode { get; init; }
-        = Cli.RunMode.ExpressionsBased;
     
     /// <summary>
     /// What to do when a statement fails.

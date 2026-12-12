@@ -16,10 +16,10 @@ public enum PlotRootMode
 {
     /// <summary>Save plots in the same directory as the MPPG script file.</summary>
     ScriptDirectory,
-    
+
     /// <summary>Save plots in the current working directory.</summary>
     CurrentDirectory,
-    
+
     /// <summary>Save plots in a manually specified directory.</summary>
     Custom,
 }
@@ -63,6 +63,13 @@ public class RunCommand : Command<RunCommand.Settings>
         [Description("Explicit directory for saving plot files. If specified, --plots-root-mode is assumed to be Custom.")]
         [CommandOption("--plots-root")]
         public string? PlotsRoot { get; init; }
+
+        /// <summary>
+        /// Whether the run also writes a trace of its computations, and where; without a path, the trace is written next to the script.
+        /// </summary>
+        [Description("Also writes the computations of the run as a JSON Lines trace, to the given path, relative to the current directory, or, without one, to <script>.trace.jsonl in the script's directory. Give it after the script, or as --output-trace=<path>. Implies --run-mode PerStatement. See docs/json-trace.md.")]
+        [CommandOption("--output-trace [path]")]
+        public FlagValue<string> OutputTrace { get; init; } = new();
     }
 
     /// <summary>
@@ -82,6 +89,13 @@ public class RunCommand : Command<RunCommand.Settings>
         {
             Console.MarkupLine(Program.CliVersionLine);
             return 0;
+        }
+
+        // A trace records the result of each operation at its statement, which ExpressionsBased does not compute.
+        if (settings.OutputTrace.IsSet && settings.RunMode == RunMode.ExpressionsBased)
+        {
+            Console.MarkupLine("[red]--output-trace computes each statement as it runs, and cannot be combined with --run-mode ExpressionsBased.[/]");
+            return 1;
         }
 
         if (!settings.MuteWelcomeMessage)
@@ -132,91 +146,149 @@ public class RunCommand : Command<RunCommand.Settings>
         if (settings.Verbose)
             Console.MarkupLine($"[gray]Parsing completed in {parsingStopwatch.Elapsed.TotalMilliseconds} ms.[/]");
 
-        if (program.Errors.Count > 0)
+        if (!settings.OutputTrace.IsSet)
+            return RunStatements(null, null);
+
+        var tracePath = settings.OutputTrace.Value
+            ?? Path.Combine(mppgFile.DirectoryName ?? ".", Path.GetFileNameWithoutExtension(mppgFile.Name) + ".trace.jsonl");
+        TraceWriter? writer = null;
+        var executing = false;
+        try
         {
-            if (settings.OnErrorMode == OnErrorMode.Stop)
+            var fullPath = Path.GetFullPath(tracePath);
+            if (fullPath == mppgFile.FullName)
             {
-                Console.MarkupLine("[red]ERROR! Syntax errors, run aborted:[/]");
-                foreach(var error in program.Errors)
-                {
-                    SyntaxErrorPrinter.PrintError(Console, error, "red", settings.Verbose);
-                }
+                Console.MarkupLineInterpolated($"[red]{tracePath}: the trace would overwrite the script.[/]");
                 return 1;
             }
-            else
+            using var output = new TraceWriter(fullPath);
+            writer = output;
+            var trace = new JsonTraceStatementFormatter(output, program.ProgramContext.State);
+            trace.WriteSyntaxVersion(program.SyntaxVersion);
+            foreach (var parseError in program.Errors)
+                trace.WriteDiagnostic(parseError.SourceLine ?? string.Empty,
+                    $"line {parseError.Line}:{parseError.Column} {parseError.Message}");
+            if (output.Failure is { } failure)
+                throw failure;
+            executing = true;
+            var result = RunStatements(trace, output);
+            executing = false;
+            return result;
+        }
+        catch (Exception exception) when ((!executing || writer?.Failure is not null) &&
+            exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            Console.MarkupLineInterpolated($"[red]{tracePath}: cannot write the trace: {exception.Message}[/]");
+            return 1;
+        }
+
+        int RunStatements(JsonTraceStatementFormatter? trace, TraceWriter? traceWriter)
+        {
+            if (program.Errors.Count > 0)
             {
-                Console.MarkupLine("[darkorange]WARNING! Syntax errors:[/]");
-                foreach(var error in program.Errors)
+                if (settings.OnErrorMode == OnErrorMode.Stop)
                 {
-                    SyntaxErrorPrinter.PrintError(Console, error, "darkorange", settings.Verbose);
+                    Console.MarkupLine("[red]ERROR! Syntax errors, run aborted:[/]");
+                    foreach(var error in program.Errors)
+                    {
+                        SyntaxErrorPrinter.PrintError(Console, error, "red", settings.Verbose);
+                    }
+                    return 1;
+                }
+                else
+                {
+                    Console.MarkupLine("[darkorange]WARNING! Syntax errors:[/]");
+                    foreach(var error in program.Errors)
+                    {
+                        SyntaxErrorPrinter.PrintError(Console, error, "darkorange", settings.Verbose);
+                    }
                 }
             }
-        }
 
-        var plotFormatter = settings.Deterministic ? null : 
-            new ScottPlotFormatter(plotsRoot)
+            var plotFormatter = settings.Deterministic ? null :
+                new ScottPlotFormatter(plotsRoot)
+                {
+                    Console = Console,
+                    AutoOpenPlots = !settings.NoGui
+                };
+            // add option to use XPlotPlotFormatter?
+
+            // TikZ plots are code, not images: their output is deterministic, hence they are not disabled by --deterministic
+            var tikzPlotFormatter = new TikzPlotFormatter(plotsRoot)
             {
-                Console = Console,
-                AutoOpenPlots = !settings.NoGui
+                Console = Console
             };
-        // add option to use XPlotPlotFormatter?
 
-        // TikZ plots are code, not images: their output is deterministic, hence they are not disabled by --deterministic
-        var tikzPlotFormatter = new TikzPlotFormatter(plotsRoot)
-        {
-            Console = Console
-        };
-
-        IStatementFormatter formatter = settings.OutputMode switch
-        {
-            OutputMode.ConvertReferencePrints => new OutputOnlyFormatter()
+            IStatementFormatter ordinary = settings.OutputMode switch
             {
-                Console = Console,
-                PlotFormatter = plotFormatter,
-                TikzPlotFormatter = tikzPlotFormatter,
-            },
-            OutputMode.MppgClassic => new MppgClassicStatementFormatter { Console = Console, Verbose = settings.Verbose },
-            OutputMode.NancyNew => new AnsiConsoleStatementFormatter()
-            {
-                Console = Console,
-                PlotFormatter = plotFormatter,
-                TikzPlotFormatter = tikzPlotFormatter,
-                PrintTimePerStatement = !settings.Deterministic,
-                PrintInputAsConfirmation = false,
-                EchoInput = echoInput,
-                Verbose = settings.Verbose
-            },
-            _ => new MppgClassicStatementFormatter { Console = Console, Verbose = settings.Verbose }
-        };
+                OutputMode.ConvertReferencePrints => new OutputOnlyFormatter()
+                {
+                    Console = Console,
+                    PlotFormatter = plotFormatter,
+                    TikzPlotFormatter = tikzPlotFormatter,
+                },
+                OutputMode.MppgClassic => new MppgClassicStatementFormatter { Console = Console, Verbose = settings.Verbose },
+                OutputMode.NancyNew => new AnsiConsoleStatementFormatter()
+                {
+                    Console = Console,
+                    PlotFormatter = plotFormatter,
+                    TikzPlotFormatter = tikzPlotFormatter,
+                    PrintTimePerStatement = !settings.Deterministic,
+                    PrintInputAsConfirmation = false,
+                    EchoInput = echoInput,
+                    Verbose = settings.Verbose
+                },
+                _ => new MppgClassicStatementFormatter { Console = Console, Verbose = settings.Verbose }
+            };
 
-        var immediateComputeValue = settings.RunMode switch
-        {
-            RunMode.ExpressionsBased => false,
-            RunMode.PerStatement => true,
-            _ => false
-        };
+            IStatementFormatter formatter = trace is null ? ordinary : new TracedStatementFormatter(trace, ordinary);
+            var immediateComputeValue = settings.RunMode == RunMode.PerStatement || trace is not null;
 
-        var totalComputationTime = TimeSpan.Zero;
-        var abandoned = false;
-        while (!program.IsEndOfProgram)
-        {
-            var output = program.ExecuteNextStatement(formatter, immediateComputeValue);
-            if(output is ExpressionOutput expressionOutput)
-                totalComputationTime += expressionOutput.Time;
-            if (settings.OnErrorMode == OnErrorMode.Stop &&
-                output is ErrorOutput)
+            var totalComputationTime = TimeSpan.Zero;
+            var abandoned = false;
+            while (!program.IsEndOfProgram)
             {
-                abandoned = true;
-                break;
+                var output = program.ExecuteNextStatement(formatter, immediateComputeValue);
+                if (traceWriter?.Failure is { } failure)
+                    throw failure;
+                if(output is ExpressionOutput expressionOutput)
+                    totalComputationTime += expressionOutput.Time;
+                if (settings.OnErrorMode == OnErrorMode.Stop &&
+                    output is ErrorOutput)
+                {
+                    abandoned = true;
+                    break;
+                }
+            }
+
+            // use formatter?
+            if(!settings.Deterministic)
+                Console.WriteLine($"Total computation time: {totalComputationTime}");
+
+            // the run was abandoned partway, which is what a syntax error under Stop already reports this way.
+            // Continue keeps its exit code at zero: it is the mode that carries on through failures, and the run does reach the end.
+            return abandoned ? 1 : 0;
+        }
+    }
+
+    // ProgramContext treats formatter exceptions as script failures in Release.
+    // Report a failed write to the command at the statement boundary in both builds.
+    private sealed class TraceWriter(string path) : StreamWriter(path, append: false, new UTF8Encoding(false))
+    {
+        public IOException? Failure { get; private set; }
+
+        public override void WriteLine(string? value)
+        {
+            if (Failure is not null)
+                return;
+            try
+            {
+                base.WriteLine(value);
+            }
+            catch (IOException error)
+            {
+                Failure = error;
             }
         }
-
-        // use formatter?
-        if(!settings.Deterministic)
-            Console.WriteLine($"Total computation time: {totalComputationTime}");
-
-        // the run was abandoned partway, which is what a syntax error under Stop already reports this way.
-        // Continue keeps its exit code at zero: it is the mode that carries on through failures, and the run does reach the end.
-        return abandoned ? 1 : 0;
     }
 }
