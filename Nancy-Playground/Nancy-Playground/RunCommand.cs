@@ -137,7 +137,7 @@ public class RunCommand : Command<RunCommand.Settings>
 
         var parsingStopwatch = Stopwatch.StartNew();
         var programText = File.ReadAllText(mppgFile.FullName, Encoding.UTF8);
-        var program = MppgParser.Program.FromText(programText, syntaxVersion, forceSyntaxVersion) with
+        var program = MppgParser.Program.FromText(programText, syntaxVersion, forceSyntaxVersion, settings.SyntaxErrors) with
         {
             ProgramContext = new() { State = new() { CacheSettings = settings.ToCacheSettings() } }
         };

@@ -142,7 +142,8 @@ public class ConvertCommand : Command<ConvertCommand.Settings>
                 useCodeTrees: !settings.LegacyStringConversion,
                 syntaxVersion,
                 forceSyntaxVersion,
-                settings.CacheMode?.ToCacheSettings());
+                settings.CacheMode?.ToCacheSettings(),
+                settings.SyntaxErrors);
         }
         catch (SyntaxErrorException ex) when (ex.Error is { } error)
         {

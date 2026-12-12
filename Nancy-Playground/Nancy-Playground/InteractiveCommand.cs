@@ -34,6 +34,11 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
     private bool Verbose { get; set; }
 
     /// <summary>
+    /// Which parse reports the syntax errors of a line, taken from the settings of the session.
+    /// </summary>
+    private DiagnosticParse SyntaxErrors { get; set; }
+
+    /// <summary>
     /// A command writing to the default console.
     /// </summary>
     public InteractiveCommand() { }
@@ -70,6 +75,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
     protected override int Execute(CommandContext context, Settings settings, CancellationToken cancellationToken)
     {
         Verbose = settings.Verbose;
+        SyntaxErrors = settings.SyntaxErrors;
 
         if (settings.Version)
         {
@@ -225,7 +231,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
                 // MPPG syntax statement
                 try
                 {
-                    var statement = Statement.FromLine(line, programContext.State, programContext.SyntaxVersion);
+                    var statement = Statement.FromLine(line, programContext.State, programContext.SyntaxVersion, SyntaxErrors);
 
                     // Handle version directives in interactive mode
                     if (statement is VersionDirectiveStatement vds)
@@ -340,7 +346,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
         {
             var statementLines = programContext.ToProgramLines();
             var programText = string.Join(Environment.NewLine, statementLines);
-            var programNancyCode = Unipi.Nancy.Playground.MppgParser.Program.ToNancyCode(programText);
+            var programNancyCode = Unipi.Nancy.Playground.MppgParser.Program.ToNancyCode(programText, diagnostics: SyntaxErrors);
             programNancyCode.InsertRange(0,[
                 $"// Program automatically converted from MPPG syntax to a Nancy program",
                 string.Empty,
@@ -454,7 +460,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
                 // Execute the statement
                 try
                 {
-                    var statement = Statement.FromLine(trimmedLine, programContext.State, programContext.SyntaxVersion);
+                    var statement = Statement.FromLine(trimmedLine, programContext.State, programContext.SyntaxVersion, SyntaxErrors);
 
                     // Handle version directives in loaded programs
                     if (statement is VersionDirectiveStatement vds)

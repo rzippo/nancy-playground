@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Spectre.Console.Cli;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli;
 
@@ -88,6 +89,13 @@ public class CommonExecutionSettings : CommandSettings
     [Description("The syntax version to use no matter what the input's own #!syntax version directive (if any) declares, as \"X.Y\" or \"latest\". Takes over from --syntax-version where given.")]
     [CommandOption("--syntax-version-forced")]
     public string? SyntaxVersionForced { get; init; }
+
+    /// <summary>
+    /// Which parse reports the syntax errors of an invalid input.
+    /// </summary>
+    [Description("Which parse reports the syntax errors of an invalid input. Available options: UntypedReparse (default), which parses the input again without typed names, and TypedParse, which parses it once.")]
+    [CommandOption("--syntax-errors")]
+    public DiagnosticParse SyntaxErrors { get; init; } = DiagnosticParse.UntypedReparse;
 
     /// <summary>
     /// The syntax version to parse with, and whether it overrides a directive the input already has:
