@@ -1,3 +1,9 @@
+using Newtonsoft.Json;
+using Unipi.Nancy.Expressions;
+using Unipi.Nancy.Expressions.Json;
+using Unipi.Nancy.Numerics;
+using Unipi.Nancy.Playground.MppgParser.Statements;
+
 namespace Unipi.Nancy.Playground.MppgParser.Tests;
 
 /// <summary>
@@ -33,5 +39,34 @@ public class ConstantCurveTests
 
         Assert.Empty(program.Errors);
         Assert.Equal("true", program.ExecuteToStringOutput().Last());
+    }
+
+    /// <summary>Each comparison gives the script, whether the number is on the left, its value and the expected verdict.</summary>
+    public static TheoryData<string, bool, Rational, bool> Comparisons => new()
+    {
+        { "assert(bucket(1, 2) >= 1)", false, 1, false },
+        { "assert(0 <= bucket(1, 2))", true, 0, true },
+        { "assert(bucket(1, 2) <= +inf)", false, Rational.PlusInfinity, true },
+        { "assert(-inf <= bucket(1, 2))", true, Rational.MinusInfinity, true }
+    };
+
+    /// <summary>Checks the verdict and the constant curve at zero and one after a JSON round trip.</summary>
+    [Theory]
+    [MemberData(nameof(Comparisons))]
+    public void TheComparedConstantSurvivesJsonAtZeroAndAfterIt(
+        string script, bool numberOnLeft, Rational expected, bool holds)
+    {
+        var program = Program.FromText(script);
+        Assert.Empty(program.Errors);
+        var assertion = Assert.IsType<Assertion>(Assert.Single(program.Statements));
+        var output = Assert.IsType<AssertionOutput>(assertion.ExecuteToFormattable(new State()));
+        Assert.Equal(holds, output.Result);
+        var operand = numberOnLeft ? output.LeftExpression : output.RightExpression;
+        var converter = new ExpressionNewtonsoftJsonConverter();
+        var json = JsonConvert.SerializeObject(operand, converter);
+        var restored = JsonConvert.DeserializeObject<IExpression>(json, converter);
+        var copy = Assert.IsAssignableFrom<CurveExpression>(restored).Compute();
+        Assert.Equal(expected, copy.ValueAt(0));
+        Assert.Equal(expected, copy.ValueAt(1));
     }
 }
