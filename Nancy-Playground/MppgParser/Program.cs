@@ -53,15 +53,15 @@ public record class Program
     /// <summary>
     /// A program made of the given statements.
     /// </summary>
-    public Program(List<Statement> statements)
+    public Program(List<Statement> statements) : this(statements, null) { }
+
+    internal Program(List<Statement> statements, string? sourceText)
     {
         if (statements.Any(static s => s is null))
             throw new ArgumentException("Program statements cannot contain null.", nameof(statements));
 
         Statements = statements;
-        Text = statements
-            .Select(s => s.Text)
-            .JoinText("\n");
+        Text = sourceText ?? statements.Select(s => s.Text).JoinText("\n");
         Errors = [];
     }
 
@@ -113,12 +113,13 @@ public record class Program
 
         var parse = MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force);
 
+        var builder = new StreamingProgramBuilder(parse, new ProgramSource(text));
+        parse.Parser.AddParseListener(builder);
         var context = parse.Parser.program();
         ReportUnusableVersionDirectives(context, text, parse.Errors);
-        var program = FromTree(context, parse.Errors, parse.DeclaredSyntaxVersion);
+        var program = builder.Complete(context);
         return program with
         {
-            Text = text,
             Errors = parse.Errors
         };
     }

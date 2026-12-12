@@ -19,6 +19,11 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     private readonly SyntaxErrorInfo? _syntaxError;
     private readonly SyntaxVersion _syntaxVersion;
 
+    internal Func<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext, Expression>? ExpressionFactory { get; init; }
+
+    private Expression SaveExpression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context)
+        => ExpressionFactory?.Invoke(context) ?? new Expression(context);
+
     /// <summary>
     /// A visitor carrying <paramref name="syntaxError"/> onto the statement it builds, and reading it with <paramref name="syntaxVersion"/>.
     /// </summary>
@@ -144,7 +149,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// </summary>
     /// <param name="args">The argument contexts of the plot command.</param>
     /// <param name="outputKind">The kind of output of the plot command, which determines the extension of the <c>out</c> option.</param>
-    private static (List<Expression> FunctionsToPlot, PlotSettings Settings) ParsePlotArgs(
+    private (List<Expression> FunctionsToPlot, PlotSettings Settings) ParsePlotArgs(
         Unipi.MppgParser.Grammar.MppgParser.PlotArgContext[] args,
         PlotOutputKind outputKind)
     {
@@ -200,7 +205,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
                     var rightContext = intervalContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext>(1);
                     settings = settings with
                     {
-                        XLimit = (new Expression(leftContext), new Expression(rightContext))
+                        XLimit = (SaveExpression(leftContext), SaveExpression(rightContext))
                     };
                     break;
                 }
@@ -212,7 +217,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
                     var rightContext = intervalContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext>(1);
                     settings = settings with
                     {
-                        YLimit = (new Expression(leftContext), new Expression(rightContext))
+                        YLimit = (SaveExpression(leftContext), SaveExpression(rightContext))
                     };
                     break;
                 }
@@ -319,7 +324,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     /// <inheritdoc cref="StatementVisitor" path="/remarks"/>
     public override Statement? VisitExpression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context)
     {
-        var expression = new Expression(context);
+        var expression = SaveExpression(context);
         var text = MppgReformatVisitor.Reformat(context);
         return new ExpressionCommand(expression) { Text = text };
     }
@@ -335,7 +340,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
 
         var name = context.GetChild(0).GetText();
         var expressionContext = (Unipi.MppgParser.Grammar.MppgParser.ExpressionContext) context.GetChild(2);
-        var expression = new Expression(expressionContext);
+        var expression = SaveExpression(expressionContext);
         var text = $"{name} := {MppgReformatVisitor.Reformat(expressionContext)}";
           
         return new Assignment(name, expression) { Text = text };
@@ -368,7 +373,7 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
         if (tail.propertyName() is { } propertyNameContext)
         {
             var operandContext = context.expression();
-            var operand = new Expression(operandContext);
+            var operand = SaveExpression(operandContext);
             var property = AssertProperties.Resolve(propertyNameContext.GetText(), operandContext.GetExpressionType());
             var negated = tail.notKeyword() is not null;
 
@@ -379,8 +384,8 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
         var rightExpressionContext = tail.expression();
         var operatorContext = tail.assertionOperator();
 
-        var leftExpression = new Expression(leftExpressionContext);
-        var rightExpression = new Expression(rightExpressionContext);
+        var leftExpression = SaveExpression(leftExpressionContext);
+        var rightExpression = SaveExpression(rightExpressionContext);
         var operatorText = operatorContext.GetJoinedText();
         var @operator = operatorText switch
         {

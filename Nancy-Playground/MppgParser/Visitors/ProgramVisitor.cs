@@ -19,6 +19,8 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
      private readonly IReadOnlyList<SyntaxErrorInfo> _syntaxErrors;
      private readonly SyntaxVersion _syntaxVersion;
 
+     internal Func<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext, Expression>? ExpressionFactory { get; init; }
+
      /// <summary>
      /// A visitor carrying <paramref name="syntaxErrors"/> onto the program it builds, and reading it with <paramref name="syntaxVersion"/>.
      /// </summary>
@@ -48,29 +50,7 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
                }
                if (child is Unipi.MppgParser.Grammar.MppgParser.StatementLineContext statementLine)
                {
-                    var syntaxError = FindSyntaxError(statementLine);
-                    var visitor = new StatementVisitor(syntaxError, _syntaxVersion);
-                    var statement = statementLine.Accept(visitor);
-                    if (statement is null)
-                    {
-                         statement = new SyntaxErrorStatement
-                         {
-                              Text = statementLine.GetJoinedText(),
-                              SyntaxError = syntaxError,
-                              Message = "Statement could not be parsed."
-                         };
-                    }
-                    // a directive in statement position is never the one applied, that being the one the program opens with
-                    if (statement is VersionDirectiveStatement vds)
-                    {
-                         statement = vds with { IsDuplicate = true, ActiveVersion = _syntaxVersion };
-                    }
-                    statement = statement with
-                    {
-                         Warnings = ScalarDivisionGrouping.WarningsFor(statementLine),
-                         Line = statementLine.Start?.Line
-                    };
-                    statements.Add(statement);
+                    statements.Add(BuildStatement(statementLine));
                }
           }
 
@@ -81,6 +61,33 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
           return program;
      }
 
+     internal Statement BuildStatement(Unipi.MppgParser.Grammar.MppgParser.StatementLineContext statementLine)
+     {
+          var syntaxError = FindSyntaxError(statementLine);
+          var visitor = new StatementVisitor(syntaxError, _syntaxVersion) { ExpressionFactory = ExpressionFactory };
+          var statement = statementLine.Accept(visitor);
+          if (statement is null)
+          {
+               statement = new SyntaxErrorStatement
+               {
+                    Text = statementLine.GetJoinedText(),
+                    SyntaxError = syntaxError,
+                    Message = "Statement could not be parsed."
+               };
+          }
+          // a directive in statement position is never the one applied, that being the one the program opens with
+          if (statement is VersionDirectiveStatement vds)
+          {
+               statement = vds with { IsDuplicate = true, ActiveVersion = _syntaxVersion };
+          }
+          statement = statement with
+          {
+               Warnings = ScalarDivisionGrouping.WarningsFor(statementLine),
+               Line = statementLine.Start?.Line
+          };
+          return statement;
+     }
+
      /// <summary>
      /// The directives of the preamble that were not applied, as the statements that report so.
      /// </summary>
@@ -88,7 +95,7 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
      /// Only the directive the program opens with is applied, so a second one on the next line is as ineffective as one written after a statement, and is told so the same way.
      /// A directive declaring a version this build cannot apply is left out, being reported as an error by <see cref="Program.FromText(string)"/>.
      /// </remarks>
-     private IEnumerable<Statement> DirectivesNotApplied(Unipi.MppgParser.Grammar.MppgParser.PreambleContext preamble)
+     internal IEnumerable<Statement> DirectivesNotApplied(Unipi.MppgParser.Grammar.MppgParser.PreambleContext preamble)
      {
           foreach (var preambleStatement in preamble.preambleStatement())
           {

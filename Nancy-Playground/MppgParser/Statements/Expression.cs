@@ -37,9 +37,29 @@ public class Expression
     public IExpression? NancyExpression { get; internal set; }
 
     /// <summary>
-    /// The parse tree, where the expression came from a script.
+    /// For expressions parsed by <see cref="Program.FromText(string)"/>, each access reparses the source span and returns a fresh detached tree.
+    /// Expressions constructed from a context return that same context.
+    /// Expressions constructed from a name or a Nancy value return null.
     /// </summary>
-    public Unipi.MppgParser.Grammar.MppgParser.ExpressionContext? ExpressionContext { get; private set; }
+    public Unipi.MppgParser.Grammar.MppgParser.ExpressionContext? ExpressionContext
+    {
+        get
+        {
+            if (source is null) return context;
+            var parsed = source.Parse();
+            DetachedExpressionTree.Detach(parsed);
+            return parsed;
+        }
+    }
+
+    private readonly Unipi.MppgParser.Grammar.MppgParser.ExpressionContext? context;
+    private readonly ExpressionSource? source;
+
+    internal Expression(ExpressionSource source)
+    {
+        this.source = source;
+        SourceType = ExpressionSourceType.ExpressionContext;
+    }
 
     /// <summary>
     /// The warnings raised while the expression was resolved, e.g. a mismatch between a declared value and the one the value actually takes.
@@ -72,7 +92,7 @@ public class Expression
     public Expression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context)
     {
         DetachedExpressionTree.Detach(context);
-        ExpressionContext = context;
+        this.context = context;
         SourceType = ExpressionSourceType.ExpressionContext;
     }
 
@@ -113,10 +133,10 @@ public class Expression
         {
             case ExpressionSourceType.ExpressionContext:
             {
-                if(ExpressionContext == null)
-                    throw new InvalidOperationException("Invalid state: no expression context");
+                var tree = source?.Parse() ?? context
+                    ?? throw new InvalidOperationException("Invalid state: no expression context");
                 var visitor = new Visitors.ExpressionVisitor(state);
-                NancyExpression = visitor.Visit(ExpressionContext);
+                NancyExpression = visitor.Visit(tree);
                 ExecutionWarnings = visitor.Warnings;
                 break;
             }
