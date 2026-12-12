@@ -142,8 +142,16 @@ public class ErrorMatcherTests
         "#!syntax version banana"
     ];
 
-    private static IEnumerable<ParseError> ErrorsOf(string programText)
-        => Program.FromText(programText).Errors
+    /// <summary>
+    /// The corpus once for each parse, since each matcher reads the errors of both.
+    /// </summary>
+    public static IEnumerable<object?[]> CorpusForEachParse => DiagnosticParses.Cross(Corpus);
+
+    private static IEnumerable<SyntaxErrorInfo> ReportsOf(string programText, DiagnosticParse diagnostics)
+        => Program.FromText(programText, null, diagnostics: diagnostics).Errors;
+
+    private static IEnumerable<ParseError> ErrorsOf(string programText, DiagnosticParse diagnostics)
+        => ReportsOf(programText, diagnostics)
             .Select(error => error.Source)
             .OfType<ParseError>();
 
@@ -164,10 +172,10 @@ public class ErrorMatcherTests
     /// Two matchers recognising one error is a defect: which of them answers would then depend on the order of the registry, and the one that wins is not necessarily the one that understands it.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Corpus))]
-    public void AtMostOneMatcherRecognisesAnError(string programText)
+    [MemberData(nameof(CorpusForEachParse))]
+    public void AtMostOneMatcherRecognisesAnError(string programText, DiagnosticParse diagnostics)
     {
-        foreach (var error in ErrorsOf(programText))
+        foreach (var error in ErrorsOf(programText, diagnostics))
         {
             var claiming = MatchersRecognising(error);
 
@@ -185,12 +193,12 @@ public class ErrorMatcherTests
     public void EveryMatcherRecognisesSomethingInTheCorpus()
     {
         var reached = Corpus
-            .SelectMany(row => ErrorsOf(row.Data))
+            .SelectMany(row => DiagnosticParses.Both.SelectMany(parse => ErrorsOf(row.Data, parse)))
             .SelectMany(MatchersRecognising)
             .ToHashSet();
 
         // the naming is a stage of its own, reached where no matcher recognised the error
-        foreach (var report in Corpus.SelectMany(row => Program.FromText(row.Data).Errors))
+        foreach (var report in Corpus.SelectMany(row => DiagnosticParses.Both.SelectMany(parse => ReportsOf(row.Data, parse))))
         {
             if (report.RewrittenBy is { } name)
                 reached.Add(name);
@@ -211,10 +219,10 @@ public class ErrorMatcherTests
     /// Held of every message rather than of the rewritten ones alone, the ones the playground raises itself having been sentences for as long as nothing looked.
     /// </remarks>
     [Theory]
-    [MemberData(nameof(Corpus))]
-    public void EveryMessageIsAFragment(string programText)
+    [MemberData(nameof(CorpusForEachParse))]
+    public void EveryMessageIsAFragment(string programText, DiagnosticParse diagnostics)
     {
-        Assert.All(Program.FromText(programText).Errors, error =>
+        Assert.All(ReportsOf(programText, diagnostics), error =>
         {
             Assert.False(char.IsUpper(error.Message[0]), $"'{error.Message}' opens with a capital");
             Assert.False(error.Message.EndsWith('.'), $"'{error.Message}' closes with a period");
@@ -225,10 +233,10 @@ public class ErrorMatcherTests
     /// A hint is the sentence the message is not, so it is written as one.
     /// </summary>
     [Theory]
-    [MemberData(nameof(Corpus))]
-    public void EveryHintIsASentence(string programText)
+    [MemberData(nameof(CorpusForEachParse))]
+    public void EveryHintIsASentence(string programText, DiagnosticParse diagnostics)
     {
-        var hinted = Program.FromText(programText).Errors.Where(error => error.Hint is not null);
+        var hinted = ReportsOf(programText, diagnostics).Where(error => error.Hint is not null);
 
         Assert.All(hinted, error =>
         {
@@ -243,10 +251,11 @@ public class ErrorMatcherTests
     /// <summary>
     /// A rewritten message names what recognised it, so that a report can be traced back to a matcher, and one that was not rewritten names nothing.
     /// </summary>
-    [Fact]
-    public void OnlyARewrittenMessageNamesItsMatcher()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void OnlyARewrittenMessageNamesItsMatcher(DiagnosticParse diagnostics)
     {
-        var rewritten = Assert.Single(Program.FromText("g := f + 1").Errors);
+        var rewritten = Assert.Single(ReportsOf("g := f + 1", diagnostics));
         Assert.Equal("unknown variable", rewritten.RewrittenBy);
 
         var error = Assert.IsAssignableFrom<ParseError>(rewritten.Source);
