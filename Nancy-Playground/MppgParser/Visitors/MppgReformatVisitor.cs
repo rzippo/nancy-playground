@@ -462,37 +462,24 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
     public override string? VisitEndpoint(Unipi.MppgParser.Grammar.MppgParser.EndpointContext context) =>
         $"({Render(context.numberExpression(0))}, {Render(context.numberExpression(1))})";
 
-    // Brackets are tight against the endpoints, and the slope between them is spaced as an operator:
-    // [(0, -3)], [(0, -3) 1 (1, -2)[, ](0, -3) (1, -2)].
     /// <summary>
-    /// Writes a point of a sequence.
+    /// Writes a point or segment, with brackets tight against its endpoints and spaces around its slope.
     /// </summary>
-    public override string? VisitPoint(Unipi.MppgParser.Grammar.MppgParser.PointContext context) =>
-        $"[{Render(context.endpoint())}]";
-
-    /// <summary>
-    /// Writes a segment including neither endpoint.
-    /// </summary>
-    public override string? VisitSegmentLeftOpenRightOpen(Unipi.MppgParser.Grammar.MppgParser.SegmentLeftOpenRightOpenContext context) =>
-        RenderSegment("]", context, "[");
-
-    /// <summary>
-    /// Writes a segment including its right endpoint alone.
-    /// </summary>
-    public override string? VisitSegmentLeftOpenRightClosed(Unipi.MppgParser.Grammar.MppgParser.SegmentLeftOpenRightClosedContext context) =>
-        RenderSegment("]", context, "]");
-
-    /// <summary>
-    /// Writes a segment including its left endpoint alone.
-    /// </summary>
-    public override string? VisitSegmentLeftClosedRightOpen(Unipi.MppgParser.Grammar.MppgParser.SegmentLeftClosedRightOpenContext context) =>
-        RenderSegment("[", context, "[");
-
-    /// <summary>
-    /// Writes a segment including both its endpoints.
-    /// </summary>
-    public override string? VisitSegmentLeftClosedRightClosed(Unipi.MppgParser.Grammar.MppgParser.SegmentLeftClosedRightClosedContext context) =>
-        RenderSegment("[", context, "]");
+    public override string? VisitElement(Unipi.MppgParser.Grammar.MppgParser.ElementContext context)
+    {
+        var left = $"{context.Start.Text}{Render(context.endpoint())}";
+        var segment = context.segment();
+        if (segment is null)
+        {
+            return left + "]";
+        }
+        else
+        {
+            var slope = segment.numberExpression();
+            var middle = slope is null ? "" : $"{Render(slope)} ";
+            return $"{left} {middle}{Render(segment.endpoint())}{segment.close.Text}";
+        }
+    }
 
     /// <summary>
     /// Writes a <c>upp</c> call, i.e. the transient and periodic parts it is given.
@@ -540,19 +527,6 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
         }
 
         return $"{name}({string.Join(", ", args)})";
-    }
-
-    /// <summary>
-    /// Renders a segment as <c>[start slope end[</c>, with the given brackets, or as
-    /// <c>[start end[</c> when the slope is left to be computed.
-    /// </summary>
-    private string RenderSegment(string open, Antlr4.Runtime.ParserRuleContext context, string close)
-    {
-        var endpoints = context.GetRuleContexts<Unipi.MppgParser.Grammar.MppgParser.EndpointContext>();
-        var slope = context.GetRuleContext<Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext>(0);
-        var middle = slope is null ? "" : $"{Render(slope)} ";
-
-        return $"{open}{Render(endpoints[0])} {middle}{Render(endpoints[1])}{close}";
     }
 
     private string RenderOperand(IParseTree tree, bool compound) =>

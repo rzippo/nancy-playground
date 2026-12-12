@@ -15,7 +15,8 @@ internal sealed class MissingTokenMatcher : IErrorMatcher<ParserError>
     /// <inheritdoc/>
     public bool Recognises(ParserError error)
         => error.Recovery == ParserRecovery.MissingToken
-            && error.Expected.Count == 1;
+            && error.Expected.Count == 1
+            && error.OperatorWithoutItsOperand is null;
 
     /// <summary>
     /// Where the token it stopped at ends the line, saying so reads better than quoting a newline, which is what the message of ANTLR does.

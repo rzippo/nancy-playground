@@ -539,12 +539,6 @@ public interface IMppgVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitElement([NotNull] MppgParser.ElementContext context);
 	/// <summary>
-	/// Visit a parse tree produced by <see cref="MppgParser.point"/>.
-	/// </summary>
-	/// <param name="context">The parse tree.</param>
-	/// <return>The visitor result.</return>
-	Result VisitPoint([NotNull] MppgParser.PointContext context);
-	/// <summary>
 	/// Visit a parse tree produced by <see cref="MppgParser.segment"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
@@ -556,30 +550,6 @@ public interface IMppgVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitEndpoint([NotNull] MppgParser.EndpointContext context);
-	/// <summary>
-	/// Visit a parse tree produced by <see cref="MppgParser.segmentLeftOpenRightOpen"/>.
-	/// </summary>
-	/// <param name="context">The parse tree.</param>
-	/// <return>The visitor result.</return>
-	Result VisitSegmentLeftOpenRightOpen([NotNull] MppgParser.SegmentLeftOpenRightOpenContext context);
-	/// <summary>
-	/// Visit a parse tree produced by <see cref="MppgParser.segmentLeftOpenRightClosed"/>.
-	/// </summary>
-	/// <param name="context">The parse tree.</param>
-	/// <return>The visitor result.</return>
-	Result VisitSegmentLeftOpenRightClosed([NotNull] MppgParser.SegmentLeftOpenRightClosedContext context);
-	/// <summary>
-	/// Visit a parse tree produced by <see cref="MppgParser.segmentLeftClosedRightOpen"/>.
-	/// </summary>
-	/// <param name="context">The parse tree.</param>
-	/// <return>The visitor result.</return>
-	Result VisitSegmentLeftClosedRightOpen([NotNull] MppgParser.SegmentLeftClosedRightOpenContext context);
-	/// <summary>
-	/// Visit a parse tree produced by <see cref="MppgParser.segmentLeftClosedRightClosed"/>.
-	/// </summary>
-	/// <param name="context">The parse tree.</param>
-	/// <return>The visitor result.</return>
-	Result VisitSegmentLeftClosedRightClosed([NotNull] MppgParser.SegmentLeftClosedRightClosedContext context);
 	/// <summary>
 	/// Visit a parse tree produced by the <c>numberSumSubMinMax</c>
 	/// labeled alternative in <see cref="MppgParser.numberExpression"/>.

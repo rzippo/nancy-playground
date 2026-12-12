@@ -1,6 +1,6 @@
 grammar Mppg;
 
-tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, NUMBER_PLUS, FUNCTION_PLUS, NUMBER_MINUS, FUNCTION_MINUS, NUMBER_WEDGE, FUNCTION_WEDGE, NUMBER_VEE, FUNCTION_VEE, NUMBER_FLOOR, FUNCTION_FLOOR, NUMBER_CEIL, FUNCTION_CEIL }
+tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, NUMBER_PLUS, FUNCTION_PLUS, NUMBER_MINUS, FUNCTION_MINUS, NUMBER_WEDGE, FUNCTION_WEDGE, NUMBER_VEE, FUNCTION_VEE, NUMBER_FLOOR, FUNCTION_FLOOR, NUMBER_CEIL, FUNCTION_CEIL, ENDPOINT_BRACKET }
 
 @lexer::members {
     // Syntax versioning.
@@ -941,21 +941,15 @@ periodLenght: ',' numberExpression;
 
 // Segments, the elements uaf and upp are built from.
 sequence: element+;
-element: point | segment;
-point: '[' endpoint ']';
-segment
-    : segmentLeftOpenRightOpen
-    | segmentLeftOpenRightClosed
-    | segmentLeftClosedRightOpen
-    | segmentLeftClosedRightClosed
+// A closed left end can be a point or continue as a segment after its first endpoint.
+element
+    : '[' endpoint (']' | segment)
+    | ']' endpoint segment
     ;
-// A segment runs between two endpoints, with the slope between them optional.
-// The brackets say which endpoints it includes: '[' and ']' closed, ']' and '[' open.
-endpoint: '(' numberExpression ',' numberExpression ')';
-segmentLeftOpenRightOpen: ']' endpoint numberExpression? endpoint '[';
-segmentLeftOpenRightClosed: ']' endpoint numberExpression? endpoint ']';
-segmentLeftClosedRightOpen: '[' endpoint numberExpression? endpoint '[';
-segmentLeftClosedRightClosed: '[' endpoint numberExpression? endpoint ']';
+// A segment continues after its first endpoint with an optional slope, its second endpoint and its closing bracket.
+// '[' closes an open right end and ']' a closed one.
+segment: numberExpression? endpoint close=('['|']');
+endpoint: ('('|ENDPOINT_BRACKET) numberExpression ',' numberExpression ')';
 
 // Numbers
 // One hierarchy of tiers, sum -> product -> unary -> atom, so that the atoms are spelled once and every construct takes the operand granularity it needs.

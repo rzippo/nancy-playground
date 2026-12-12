@@ -12,9 +12,11 @@ internal sealed class IncompleteExpressionMatcher : IErrorMatcher<ParserError>
 
     /// <inheritdoc/>
     public bool Recognises(ParserError error)
-        => typeof(NoViableAltException).IsAssignableFrom(error.Exception)
-            && TokenFacts.EndsTheLine(error.Tokens.Offending)
-            && error.Rule.IsInside("expression");
+        => TokenFacts.EndsTheLine(error.Tokens.Offending)
+            && error.Rule.IsInside("expression")
+            && (typeof(NoViableAltException).IsAssignableFrom(error.Exception)
+                || error.Rule.IsInside("element") && error.Expected.InWords is null
+                    && error.Recovery == ParserRecovery.None);
 
     /// <summary>
     /// It says that the expression is incomplete and no more: what is missing differs between <c>1 +</c>, wanting an operand, and <c>(1 + 2</c>, wanting a bracket, and the parser reports both the same way, from the expression rather than from the bracket it was inside.

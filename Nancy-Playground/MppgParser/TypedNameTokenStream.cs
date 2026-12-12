@@ -42,7 +42,7 @@ public partial class MppgParser
 
     // The kinds the typed view gives brackets, sum operators, floor and ceil: no lexer rule produces them, and lookahead alone sees them.
     internal static bool IsLookaheadOnlyKind(int type) =>
-        type is NUMBER_BRACKET or FUNCTION_BRACKET
+        type is NUMBER_BRACKET or FUNCTION_BRACKET or ENDPOINT_BRACKET
             or NUMBER_PLUS or FUNCTION_PLUS or NUMBER_MINUS or FUNCTION_MINUS
             or NUMBER_WEDGE or FUNCTION_WEDGE or NUMBER_VEE or FUNCTION_VEE
             or NUMBER_FLOOR or FUNCTION_FLOOR or NUMBER_CEIL or FUNCTION_CEIL;
@@ -56,6 +56,9 @@ public partial class MppgParser
         private readonly Dictionary<int, IToken> names = new();
         // the kinds lookahead sees for brackets and operators, with the declarations they were worked out under
         private readonly Dictionary<int, (int Kind, int Generation)> kinds = new();
+        // Parenthesis shape is independent of declarations; an outer scan records every inner pair too.
+        private readonly Dictionary<int, (int End, bool HasComma)> parentheses = new();
+        private readonly Dictionary<int, int> openingParentheses = new();
         private int consumedThrough = -1;
         internal ITokenStream Input => input;
         internal IEnumerable<CommonToken> Copies =>
@@ -74,6 +77,97 @@ public partial class MppgParser
                 return true;
             var previous = input.Get(raw.TokenIndex - 1);
             return previous.Type == NEW_LINE || IsOperandStartAfter(previous);
+        }
+
+        // A slope or a second endpoint follows a pair introduced by a sequence's square bracket.
+        private bool IsAfterEndpoint(IToken raw)
+        {
+            var end = raw.TokenIndex - 1;
+            if (end < 0 || input.Get(end).Text != ")")
+                return false;
+            if (!openingParentheses.TryGetValue(end, out var start))
+            {
+                var open = new Stack<(int End, bool HasComma)>();
+                start = -1;
+                for (var index = end; index >= 0; index--)
+                {
+                    var token = input.Get(index);
+                    if (token.Type == NEW_LINE)
+                        break;
+                    if (token.Text == ")")
+                    {
+                        if (openingParentheses.TryGetValue(index, out var known))
+                        {
+                            if (known < 0)
+                                break;
+                            index = known;
+                            continue;
+                        }
+                        open.Push((index, false));
+                    }
+                    else if (token.Text == "," && open.Count > 0)
+                    {
+                        var pair = open.Pop();
+                        open.Push((pair.End, true));
+                    }
+                    else if (token.Text == "(")
+                    {
+                        var pair = open.Pop();
+                        openingParentheses[pair.End] = index;
+                        parentheses[index] = (pair.End + 1, pair.HasComma);
+                        if (open.Count == 0)
+                        {
+                            start = index;
+                            break;
+                        }
+                    }
+                }
+                foreach (var pair in open)
+                    openingParentheses[pair.End] = -1;
+            }
+            return start > 0 && input.Get(start - 1).Text is "[" or "]";
+        }
+
+        // A '(' after an endpoint may open a slope expression or the next endpoint.
+        // Only the endpoint has a comma outside any inner parentheses.
+        private bool ParenthesisHasComma(IToken raw)
+        {
+            if (parentheses.TryGetValue(raw.TokenIndex, out var known))
+                return known.HasComma;
+
+            var open = new Stack<(int Index, bool HasComma)>();
+            for (var index = raw.TokenIndex;; index++)
+            {
+                var token = input.LT(index - input.Index + 1);
+                if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
+                {
+                    foreach (var pair in open)
+                        parentheses[pair.Index] = (index, pair.HasComma);
+                    return parentheses[raw.TokenIndex].HasComma;
+                }
+                if (token.Text == "(")
+                {
+                    if (parentheses.TryGetValue(index, out known))
+                    {
+                        index = known.End - 1;
+                        continue;
+                    }
+                    open.Push((index, false));
+                }
+                else if (token.Text == "," && open.Count > 0)
+                {
+                    var pair = open.Pop();
+                    open.Push((pair.Index, true));
+                }
+                else if (token.Text == ")")
+                {
+                    var pair = open.Pop();
+                    parentheses[pair.Index] = (index + 1, pair.HasComma);
+                    openingParentheses[index] = pair.Index;
+                    if (open.Count == 0)
+                        return pair.HasComma;
+                }
+            }
         }
 
         private IToken? Project(IToken? raw)
@@ -127,6 +221,10 @@ public partial class MppgParser
             int kind;
             if (isBracket && IsOperandStart(raw))
                 kind = parser.BracketContainsFunction(index) ? FUNCTION_BRACKET : NUMBER_BRACKET;
+            // After the first endpoint, distinguish a scalar grouping from a second endpoint.
+            else if (isBracket && IsAfterEndpoint(raw))
+                kind = ParenthesisHasComma(raw) ? ENDPOINT_BRACKET
+                    : parser.BracketContainsFunction(index) ? type : NUMBER_BRACKET;
             // a sign, where an operand starts: every place that takes a sign takes it as written, and no choice depends on its kind
             else if (isSum && IsOperandStart(raw))
                 kind = type;

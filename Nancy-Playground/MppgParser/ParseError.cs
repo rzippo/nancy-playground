@@ -567,21 +567,33 @@ internal sealed record ParserError(
                 : null;
 
     /// <summary>
-    /// The infix operator the offending token follows where that token cannot begin its operand, or null where it follows none or can begin one.
+    /// The infix operator missing an operand beside the offending token, or null where no operand is missing.
     /// </summary>
     /// <remarks>
     /// The matcher names a missing operand only when the token cannot start any expression.
     /// The grammar can impose further restrictions on the kind of operand.
     /// </remarks>
     public IToken? OperatorWithoutItsOperand
-        => Tokens.Offending is { } offending
-            && !TokenFacts.EndsTheLine(offending)
-            && !GrammarSets.CanStartAnExpression(offending.Type)
-            && Tokens.Previous is { } previous
-            && InfixOperators.Contains(previous.Text)
-            && previous.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
-                ? previous
-                : null;
+    {
+        get
+        {
+            if (Tokens.Offending is not { } offending || TokenFacts.EndsTheLine(offending))
+                return null;
+            if (!GrammarSets.CanStartAnExpression(offending.Type)
+                && Tokens.Previous is { } previous
+                && InfixOperators.Contains(previous.Text)
+                && previous.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER)
+                return previous;
+
+            // Prediction can end a bracketed segment slope before its unfinished operator.
+            if (Rule.IsInside("segment") && Expected.Only == ")" && InfixOperators.Contains(offending.Text)
+                && offending.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+                && Tokens.Next is { } next && !TokenFacts.EndsTheLine(next)
+                && !GrammarSets.CanStartAnExpression(next.Type))
+                return offending;
+            return null;
+        }
+    }
 
     private static readonly HashSet<string> InfixOperators =
         ["+", "-", "*", "/", "/\\", "\\/", "*_", "*^", "/_", "/^", "comp", "div", "mod"];

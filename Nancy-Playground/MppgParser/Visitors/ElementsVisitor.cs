@@ -1,4 +1,3 @@
-using Antlr4.Runtime;
 using Unipi.MppgParser.Grammar;
 using Unipi.Nancy.Expressions;
 using Unipi.Nancy.MinPlusAlgebra;
@@ -45,119 +44,33 @@ public class ElementsVisitor : MppgBaseVisitor<IEnumerable<Element>>
     /// </summary>
     public override IEnumerable<Element> VisitElement(Unipi.MppgParser.Grammar.MppgParser.ElementContext context)
     {
-        if (context.ChildCount != 1)
-            throw new Exception("Expected 1 child expression");
-
-        var childContext = context.GetChild(0);
-        var elements = childContext.Accept(this);
-        return elements;
-    }
-
-    /// <summary>
-    /// Reads a point of the sequence.
-    /// </summary>
-    public override IEnumerable<Element> VisitPoint(Unipi.MppgParser.Grammar.MppgParser.PointContext context)
-    {
         var pointVisitor = new PointVisitor(_state);
-        var point = context.Accept(pointVisitor);
-
-        yield return point;
-    }
-
-    /// <summary>
-    /// Reads a segment, whichever way its ends are bracketed.
-    /// </summary>
-    public override IEnumerable<Element> VisitSegment(Unipi.MppgParser.Grammar.MppgParser.SegmentContext context)
-    {
-        if (context.ChildCount != 1)
-            throw new Exception("Expected 1 child expression");
-
-        var segmentInnerContext = context.GetChild(0);
-        var elements = segmentInnerContext.Accept(this);
-        return elements;
-    }
-
-    /// <summary>
-    /// Reads a segment including both its endpoints, written <c>[</c> … <c>]</c>.
-    /// </summary>
-    public override IEnumerable<Element> VisitSegmentLeftClosedRightClosed(
-        Unipi.MppgParser.Grammar.MppgParser.SegmentLeftClosedRightClosedContext context)
-    {
-        var (leftPoint, rightPoint, slope, segmentText) = ParseSegment(context);
-        var effectiveRightPoint = NormalizeRightPointIfNeeded(leftPoint, rightPoint, slope);
-
-        yield return leftPoint;
-        if (leftPoint.Time < effectiveRightPoint.Time)
+        var leftPoint = context.endpoint().Accept(pointVisitor);
+        var segment = context.segment();
+        if (segment is null)
         {
-            yield return new Segment(leftPoint.Time, effectiveRightPoint.Time, leftPoint.Value, slope);
-            if (!effectiveRightPoint.Time.IsPlusInfinite)
-                yield return effectiveRightPoint;
+            yield return leftPoint;
         }
-    }
-
-    /// <summary>
-    /// Reads a segment including its left endpoint alone, written <c>[</c> … <c>[</c>.
-    /// </summary>
-    public override IEnumerable<Element> VisitSegmentLeftClosedRightOpen(
-        Unipi.MppgParser.Grammar.MppgParser.SegmentLeftClosedRightOpenContext context)
-    {
-        var (leftPoint, rightPoint, slope, segmentText) = ParseSegment(context);
-        var effectiveRightPoint = NormalizeRightPointIfNeeded(leftPoint, rightPoint, slope);
-
-        yield return leftPoint;
-        if (leftPoint.Time < effectiveRightPoint.Time)
-            yield return new Segment(leftPoint.Time, effectiveRightPoint.Time, leftPoint.Value, slope);
-    }
-
-    /// <summary>
-    /// Reads a segment including its right endpoint alone, written <c>]</c> … <c>]</c>.
-    /// </summary>
-    public override IEnumerable<Element> VisitSegmentLeftOpenRightClosed(
-        Unipi.MppgParser.Grammar.MppgParser.SegmentLeftOpenRightClosedContext context)
-    {
-        var (leftPoint, rightPoint, slope, segmentText) = ParseSegment(context);
-        var effectiveRightPoint = NormalizeRightPointIfNeeded(leftPoint, rightPoint, slope);
-
-        if (leftPoint.Time < effectiveRightPoint.Time)
+        else
         {
-            yield return new Segment(leftPoint.Time, effectiveRightPoint.Time, leftPoint.Value, slope);
-            if (!effectiveRightPoint.Time.IsPlusInfinite)
-                yield return effectiveRightPoint;
+            var segmentText = context.GetJoinedText();
+            var rightPoint = segment.endpoint().Accept(pointVisitor);
+            if (leftPoint.Time.IsInfinite)
+                throw new InvalidOperationException($"Left endpoint cannot be infinite: {segmentText}");
+
+            var slopeFromContext = EvaluateOptionalNumberExpression(segment.numberExpression());
+            var slope = GetSlope(leftPoint, rightPoint, slopeFromContext, segmentText);
+            var effectiveRightPoint = NormalizeRightPointIfNeeded(leftPoint, rightPoint, slope);
+
+            if (context.Start.Text == "[")
+                yield return leftPoint;
+            if (leftPoint.Time < effectiveRightPoint.Time)
+            {
+                yield return new Segment(leftPoint.Time, effectiveRightPoint.Time, leftPoint.Value, slope);
+                if (segment.close.Text == "]" && !effectiveRightPoint.Time.IsPlusInfinite)
+                    yield return effectiveRightPoint;
+            }
         }
-    }
-
-    /// <summary>
-    /// Reads a segment including neither endpoint, written <c>]</c> … <c>[</c>.
-    /// </summary>
-    public override IEnumerable<Element> VisitSegmentLeftOpenRightOpen(
-        Unipi.MppgParser.Grammar.MppgParser.SegmentLeftOpenRightOpenContext context)
-    {
-        var (leftPoint, rightPoint, slope, segmentText) = ParseSegment(context);
-        var effectiveRightPoint = NormalizeRightPointIfNeeded(leftPoint, rightPoint, slope);
-
-        if (leftPoint.Time < effectiveRightPoint.Time)
-            yield return new Segment(leftPoint.Time, effectiveRightPoint.Time, leftPoint.Value, slope);
-    }
-
-    private (Point leftPoint, Point rightPoint, Rational slope, string segmentText) ParseSegment(ParserRuleContext context)
-    {
-        var segmentText = context.GetJoinedText();
-
-        var leftPointContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.EndpointContext>(0);
-        var slopeContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext>(0);
-        var rightPointContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.EndpointContext>(1);
-
-        var pointVisitor = new PointVisitor(_state);
-        var leftPoint = pointVisitor.Visit(leftPointContext);
-        var rightPoint = pointVisitor.Visit(rightPointContext);
-
-        if (leftPoint.Time.IsInfinite)
-            throw new InvalidOperationException($"Left endpoint cannot be infinite: {segmentText}");
-
-        var slopeFromContext = EvaluateOptionalNumberExpression(slopeContext);
-        var slope = GetSlope(leftPoint, rightPoint, slopeFromContext, segmentText);
-
-        return (leftPoint, rightPoint, slope, segmentText);
     }
 
     private Rational? EvaluateOptionalNumberExpression(

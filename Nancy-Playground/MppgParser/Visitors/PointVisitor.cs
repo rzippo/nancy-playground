@@ -38,20 +38,6 @@ public class PointVisitor : MppgBaseVisitor<Point>
         return new Point(time, value);
     }
 
-    /// <summary>
-    /// Reads a point of a sequence.
-    /// </summary>
-    public override Point VisitPoint(Unipi.MppgParser.Grammar.MppgParser.PointContext context)
-    {
-        if (context.ChildCount != 3)
-            throw new Exception("Expected 3 child expression");
-
-        var endpointContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.EndpointContext>(0);
-        var point = endpointContext.Accept(this);
-
-        return point;
-    }
-
     private Rational EvaluateNumberExpression(
         Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext context)
     {

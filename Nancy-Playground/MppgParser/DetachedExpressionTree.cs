@@ -45,6 +45,9 @@ internal static class DetachedExpressionTree
                         sample.tilde = Copy(sample.tilde);
                         sample.side = Copy(sample.side);
                         break;
+                    case Grammar.SegmentContext segment:
+                        segment.close = Copy(segment.close);
+                        break;
                 }
                 for (var i = 0; i < context.ChildCount; i++)
                     if (context.GetChild(i) is ITerminalNode terminal)

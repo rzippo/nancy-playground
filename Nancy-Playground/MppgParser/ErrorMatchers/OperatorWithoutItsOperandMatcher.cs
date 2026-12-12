@@ -19,5 +19,9 @@ internal sealed class OperatorWithoutItsOperandMatcher : IErrorMatcher<ParserErr
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)
-        => new($"unexpected '{error.Tokens.Offending!.Text}', an expression was expected after '{error.OperatorWithoutItsOperand!.Text}'");
+    {
+        var op = error.OperatorWithoutItsOperand!;
+        var operand = op.TokenIndex == error.Tokens.Offending!.TokenIndex ? error.Tokens.Next! : error.Tokens.Offending;
+        return new($"unexpected '{operand.Text}', an expression was expected after '{op.Text}'", Position: operand);
+    }
 }
