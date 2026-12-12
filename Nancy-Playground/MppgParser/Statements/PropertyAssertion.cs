@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Unipi.Nancy.Expressions;
 using Unipi.Nancy.MinPlusAlgebra;
 using Unipi.Nancy.Numerics;
 
@@ -34,36 +35,70 @@ public record class PropertyAssertion : Statement
         Negated = negated;
     }
 
-    /// <summary>
-    /// Reads <see cref="Property"/> off the materialized value, negating it if <see cref="Negated"/>.
-    /// </summary>
-    private bool Evaluate(Curve? curve, Rational? rational)
-    {
-        var raw = curve is not null
-            ? (bool)typeof(Curve).GetProperty(Property.NancyMember)!.GetValue(curve)!
-            : (bool)typeof(Rational).GetProperty(Property.NancyMember)!.GetValue(rational!)!;
-        return Negated ? !raw : raw;
-    }
-
-    /// <summary>
-    /// Evaluates the operand and reports whether the property holds.
-    /// </summary>
-    public override string Execute(State state)
+    private bool Evaluate(State state)
     {
         Operand.ParseTree(state);
-        var (curve, rational) = Operand.Compute(state);
-        return Evaluate(curve, rational) ? "true" : "false";
+        var expression = Operand.NancyExpression as CurveExpression;
+        var getter = expression is not null &&
+            Property.CanReadExpression(Operand.ExpressionType, state.CacheSettings?.ClearOperandsWhenComputed == true)
+            ? Property.CurvePredicate : null;
+        if (getter is not null && state.CacheSettings is not null)
+        {
+            // An explicit KeepAll overrides clearing even on a descendant computed by a property visitor.
+            var visited = new HashSet<IExpression>(ReferenceEqualityComparer.Instance);
+            var pending = new Stack<IExpression>();
+            pending.Push(expression!);
+            while (pending.TryPop(out var node))
+            {
+                if (!visited.Add(node))
+                    continue;
+                if (node is CurveExpression { Settings.CacheSettings.ClearOperandsWhenComputed: true } or
+                    RationalExpression { Settings.CacheSettings.ClearOperandsWhenComputed: true })
+                {
+                    getter = null;
+                    break;
+                }
+                foreach (var child in node.Children)
+                    pending.Push(child);
+            }
+        }
+
+        bool raw;
+        if (getter is not null)
+        {
+            raw = getter(expression!);
+        }
+        else
+        {
+            var (curve, rational) = Operand.Compute(state);
+            raw = curve is not null
+                ? (bool)typeof(Curve).GetProperty(Property.NancyMember)!.GetValue(curve)!
+                : (bool)typeof(Rational).GetProperty(Property.NancyMember)!.GetValue(rational!)!;
+        }
+        return raw != Negated;
     }
 
     /// <summary>
-    /// Evaluates the operand and reports whether the property holds, for a formatter to render.
+    /// Tests the property and reports whether the assertion holds.
     /// </summary>
+    /// <remarks>
+    /// A curve expression can answer directly when it exposes the property and its evaluation respects the session cache policy.
+    /// Other cases compute the operand and read the property from its value.
+    /// </remarks>
+    public override string Execute(State state)
+        => Evaluate(state) ? "true" : "false";
+
+    /// <summary>
+    /// Tests the property and returns the verdict and operand for formatting.
+    /// </summary>
+    /// <remarks>
+    /// A curve expression can answer directly when it exposes the property and its evaluation respects the session cache policy.
+    /// Other cases compute the operand and read the property from its value.
+    /// </remarks>
     public override StatementOutput ExecuteToFormattable(State state)
     {
         var sw = Stopwatch.StartNew();
-        Operand.ParseTree(state);
-        var (curve, rational) = Operand.Compute(state);
-        var result = Evaluate(curve, rational);
+        var result = Evaluate(state);
         sw.Stop();
 
         return new PropertyAssertionOutput

@@ -13,7 +13,7 @@ public class PropertyAssertionOutput : StatementOutput
     public required IExpression Operand { get; init; }
 
     /// <summary>
-    /// The time it took to compute the value the property was read from.
+    /// The time it took to evaluate the property assertion.
     /// </summary>
     public required TimeSpan Time { get; init; }
 

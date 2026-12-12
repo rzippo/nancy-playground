@@ -1,3 +1,4 @@
+using Unipi.Nancy.Expressions;
 using Unipi.Nancy.Playground.MppgParser.Statements;
 
 namespace Unipi.Nancy.Playground.MppgParser;
@@ -29,7 +30,22 @@ public static class AssertProperties
     /// reads (the same name on both, where <see cref="Applicability"/> is <see cref="Applicability.Both"/>),
     /// and which operand kinds it accepts.
     /// </summary>
-    public sealed record Definition(string CanonicalName, string NancyMember, Applicability Applicability);
+    public sealed record Definition(string CanonicalName, string NancyMember, Applicability Applicability)
+    {
+        internal Func<CurveExpression, bool>? CurvePredicate =>
+            CurvePredicates.GetValueOrDefault(NancyMember);
+
+        // The getters can call Compute() without an evaluation argument.
+        // A session that releases intermediates needs Compute(settings) instead.
+        internal bool CanReadExpression(ExpressionType type, bool clearOperands) =>
+            type == ExpressionType.Function && !clearOperands && CurvePredicate is not null;
+    }
+
+    // Bind the getters once so computation failures reach the caller with their original exception.
+    private static readonly IReadOnlyDictionary<string, Func<CurveExpression, bool>> CurvePredicates =
+        typeof(CurveExpression).GetProperties()
+            .Where(p => p.PropertyType == typeof(bool) && p.GetMethod is { IsStatic: false })
+            .ToDictionary(p => p.Name, p => p.GetMethod!.CreateDelegate<Func<CurveExpression, bool>>());
 
     private static readonly Definition[] Definitions =
     [
