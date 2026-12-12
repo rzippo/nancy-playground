@@ -236,6 +236,21 @@ public class OptionalTypedNamesTests
         "n := 0\nn ( := 1"
     ];
 
+    [Fact]
+    public void UntypedReparseStopsTheTypedPassAtTheFirstParserError()
+    {
+        const string source = "x := 1 +\ny := 2 *\n";
+        var parses = new Dictionary<bool, MppgParse>();
+
+        MppgParsing.Read(
+            DiagnosticParse.UntypedReparse,
+            typedNames => parses[typedNames] = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: typedNames),
+            parse => parse.Parser.program());
+
+        Assert.Equal(1, Assert.Single(parses[true].Errors).Line);
+        Assert.Equal([1, 2], parses[false].Errors.Select(e => e.Line).Distinct());
+    }
+
     [Theory]
     [MemberData(nameof(InvalidInputs))]
     public void ProgramReportsTheOrdinaryParsersErrors(string source)
