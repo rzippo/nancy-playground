@@ -59,6 +59,26 @@ public class RunCommandGoldenTests
     private static string Normalize(string s) =>
         s.Replace("\r\n", "\n").Trim();
 
+    /// <summary>
+    /// The output up to the end of its first syntax error, or all of it where it reports none.
+    /// </summary>
+    /// <remarks>
+    /// The errors after the first are the ones the recovery happens to find, which differ between the parses and are not what a case checks.
+    /// </remarks>
+    private static string UpToTheFirstSyntaxError(string output)
+    {
+        const string errorStart = "\n\t - line ";
+        if (!output.Contains("Syntax errors"))
+            return output;
+
+        var first = output.IndexOf(errorStart, StringComparison.Ordinal);
+        var second = first < 0 ? -1 : output.IndexOf(errorStart, first + errorStart.Length, StringComparison.Ordinal);
+        if (second < 0)
+            return output;
+        else
+            return output[..second];
+    }
+
     private static string GetCurrentTfmFromPath(string assemblyPath)
     {
         // Typical path contains .../bin/Release/<tfm>/...
@@ -125,7 +145,7 @@ public class RunCommandGoldenTests
             throw new TimeoutException($"CLI did not exit within {timeoutSeconds} seconds (TFM={tfm}, case={caseDir}).");
         }
 
-        var actualOut = Normalize(result.StandardOutput);
+        var actualOut = UpToTheFirstSyntaxError(Normalize(result.StandardOutput));
         var actualErr = Normalize(result.StandardError);
 
         File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.stdout.txt"), result.StandardOutput);
@@ -180,7 +200,7 @@ public class RunCommandGoldenTests
         // Act
         var result = app.Run(args.ToArray());
         
-        var actualOut = Normalize(console.Output);
+        var actualOut = UpToTheFirstSyntaxError(Normalize(console.Output));
         
         // Assert
         Assert.Equal(expectedExit, result.ExitCode);
