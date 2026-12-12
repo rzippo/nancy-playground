@@ -1,0 +1,227 @@
+# Command-line guide
+
+`nancy-playground` runs MPPG programs interactively or from a file, and converts them to C# programs using Nancy.
+See the [syntax manual](syntax.md) for the MPPG language.
+
+## Commands
+
+```sh
+nancy-playground interactive
+nancy-playground run input.mppg
+nancy-playground convert input.mppg --output-file output.cs
+nancy-playground manual convolution
+```
+
+With no command, the CLI starts an interactive session.
+Use `nancy-playground --help` for the command list and `nancy-playground run --help`, `interactive --help` or `convert --help` for each command's options.
+`--version` prints the build's version and commit identifier.
+
+## Run a script
+
+For example, save this program as `input.mppg`:
+
+```text
+x := 1
+y := x + 2
+x := 9
+y
+assert(y = 3)
+```
+
+```sh
+nancy-playground run input.mppg --no-gui
+```
+
+The assignment to `y` uses the value of `x` at that point, so reassigning `x` leaves `y` unchanged.
+The program prints `3`, and its assertion succeeds.
+The default output also echoes statements and reports assignments.
+
+`run` reads and validates the whole script before executing its statements.
+With the default `--on-error Stop`, any syntax error aborts the run before execution begins.
+`--on-error Continue` prints syntax diagnostics and executes the recovered statements.
+
+Both diagnostic modes use declared types to distinguish numbers from functions.
+The default `--syntax-errors TypedParse` reports errors from the first parse, which classifies names and punctuation during lookahead.
+With `--syntax-errors UntypedReparse`, the parser retries invalid input with the original lexer tokens and reports errors from that pass.
+The two parses can point to different tokens and give different messages.
+This choice also applies to interactive input and conversion.
+
+### When values are computed
+
+| Option | Assignment behavior |
+| --- | --- |
+| `--run-mode ExpressionsBased` (default) | Builds a Nancy expression and computes its value when needed. |
+| `--run-mode PerStatement` | Builds the expression and computes its value at the assignment. |
+
+Prints of values, assertions and plots can require computation in either mode.
+Expression construction itself can fail before a numerical value is requested.
+An error in a deferred computation may first appear when a later statement uses its result.
+A property assertion can sometimes be decided directly from the expression, without computing the curve.
+Both modes parse the whole script before execution.
+
+Whole-program execution retains source coordinates and reparses local expressions with ANTLR when they are needed to build Nancy expressions.
+The initial full-script validation still happens first.
+Repeated execution of a source-backed statement repeats that local parsing.
+
+### Caching
+
+| Option | Computed values retained |
+| --- | --- |
+| `--cache KeepAll` (default) | Keeps computed intermediate values. |
+| `--cache ClearIntermediates` | Releases eligible unnamed curve values after use. |
+
+Clearing preserves named values, input leaves, numbers and curves below the library's cheap-cache threshold.
+A cache hit reuses the value without clearing previously computed operands.
+The cache policy is independent of when assignments are evaluated.
+For example, the following command computes each assignment immediately and releases eligible intermediate values.
+
+```sh
+nancy-playground run input.mppg --run-mode PerStatement --cache ClearIntermediates
+```
+
+### Failures and exit status
+
+For `run`, `Stop` returns a nonzero exit status on syntax errors or an execution error that aborts the run.
+`Continue` returns zero if execution reaches the end, even after a failure.
+Check the reported errors and which statements ran, since recovery can skip statements after an invalid line.
+A false assertion reports `false` and leaves the exit status unchanged.
+Missing input files and invalid command options are failures independently of the statement error policy.
+
+`--verbose` adds diagnostic details such as the original parser message, the matching diagnostic rule and expected tokens.
+See [error messages](error-messages.md) for the diagnostic model.
+
+## Output and plots
+
+Select the formatter with `-o MODE` or `--output-mode MODE`.
+
+| Output mode | Use |
+| --- | --- |
+| `NancyNew` (default) | Formatted statement, assignment and result output. |
+| `MppgClassic` | Output following the style of the RTaW console. |
+| `ConvertReferencePrints` | In `run`, prints explicit expression results in Nancy notation for comparison with generated C# output. |
+
+`ConvertReferencePrints` prints assertion results but suppresses execution errors on the console.
+Use `NancyNew` or a trace to inspect those failures, especially with `Continue`.
+`MppgClassic` renders neither raster nor TikZ plots.
+Interactive mode uses the classic formatter if you select `ConvertReferencePrints`.
+
+### Record a trace
+
+```sh
+nancy-playground run input.mppg --output-trace trace.jsonl
+```
+
+The command writes [JSON Lines](json-trace.md) to `trace.jsonl` in the working directory and keeps the ordinary console output.
+Omit the path after `--output-trace` to write `input.trace.jsonl` beside the script.
+The command refuses a trace path whose full path equals the input script's full path.
+An existing trace file is overwritten without prompting.
+A trace includes computed results, so the option implies `PerStatement` and conflicts with an explicit `--run-mode ExpressionsBased`.
+Check the error records even if the command exits successfully.
+
+### Console and plot output
+
+`--no-welcome` suppresses the build and attribution banner.
+With `NancyNew`, `run` echoes input by default; `--echo false` disables it.
+`--no-gui` prevents plot windows from opening while allowing plot files to be written.
+
+For script execution, plots default to the script's directory.
+Use `--plots-root-mode CurrentDirectory` for the working directory, or `--plots-root PATH` for an explicit directory.
+An explicit path implies `Custom`; do not combine it with a different root mode.
+
+### Deterministic output and timings
+
+`run --deterministic` removes ordinary run timings and disables raster plot generation.
+`NancyNew` and `ConvertReferencePrints` still render TikZ plots in deterministic runs.
+Combining it with `--verbose` still prints the initial parsing duration; omit `--verbose` when comparing repeatable text output.
+
+The verbose parsing duration includes reading the file, parsing the whole script and constructing statements.
+`Total computation time` sums the timers for successful assignments and value prints.
+It excludes assertions, plots, initial parsing and output formatting.
+The timers include local parsing and expression construction.
+Use an external elapsed-time measurement for complete invocation time.
+
+## Interactive sessions
+
+```sh
+nancy-playground interactive --run-mode ExpressionsBased --cache ClearIntermediates
+```
+
+Each submitted physical line is parsed against the current session state.
+Syntax and execution errors are reported and the session continues; `--on-error` does not impose `run`'s Stop policy on interactive input or `!load`.
+The run-mode and cache choices apply to the session's computations.
+
+A terminal uses the line editor by default.
+`--line-input` reads whole lines instead; redirected input selects it automatically.
+With `NancyNew`, typed input is not echoed by default, while line input is; `--echo` overrides the choice.
+`!load` enables echo for loaded statements with `NancyNew`, even with `--echo false`.
+End of input closes the session.
+
+| Session command | Effect |
+| --- | --- |
+| `!help` or `!manual` | Shows the syntax manual; a following query searches it. |
+| `!clihelp` | Shows CLI help. |
+| `!quit` or `!exit` | Ends the session. |
+| `!clear` | Resets variables and executed statements, retaining command history and the startup syntax-version policy. |
+| `!clear --history` | Also clears editor history. |
+| `!load input.mppg` | Trims each line, skips blanks and `//` comments, and executes the remaining lines in the current session. |
+| `!load input.mppg --history` | Adds the trimmed, non-skipped lines to editor history. |
+| `!export session.mppg` or `!save session.mppg` | Writes the session's recorded program as MPPG. |
+| `!convert session.cs` | Writes the recorded program as C# using the direct Nancy profile. |
+
+`!load` does not perform whole-file syntax preflight or combine multiline statements.
+Earlier lines can execute before a later line fails.
+Use `run` when whole-script validation and its Stop/Continue policy are required.
+Session command arguments are split on spaces; use paths without spaces for these commands.
+
+`--export-root PATH` selects the root for interactive plot files and relative `!export`, `!save` and `!convert` destinations.
+It defaults to the working directory.
+`!load` resolves its input path against the working directory, not the export root.
+Session exports overwrite an existing destination; choose the filename accordingly.
+
+## Syntax versions
+
+A program can declare its language version at the beginning:
+
+```text
+#!syntax version 1.2
+x := 1
+```
+
+For `run` and `convert`, put the version declaration first, before comments or blank lines.
+In an interactive session, including `!load`, a declaration can apply until the session executes a statement or fixes a version.
+The fallback is `latest` unless specified.
+`--syntax-version 1.2` supplies a fallback where no declaration applies; an applicable declaration wins.
+`--syntax-version-forced 1.2` overrides the declared version and takes precedence over the fallback option.
+Both options accept `latest`.
+They control MPPG syntax, not Nancy package versions.
+
+## Convert to C#
+
+```sh
+nancy-playground convert input.mppg --output-file output.cs
+nancy-playground convert input.mppg --use-expressions --output-file expressions.cs
+```
+
+The default profile emits calls to Nancy's direct API.
+`--use-expressions` emits Nancy.Expressions code.
+Conversion writes the C# file; it does not execute the input or run the generated program.
+The converter parses the full source independently of the interpreter's source-span execution path.
+With `--use-expressions`, add `--cache KeepAll` or `--cache ClearIntermediates` to set the policy in the generated code.
+Omitting `--cache` leaves the expression defaults in effect.
+The direct Nancy profile rejects `--cache`.
+
+The default output filename is the source path with `.cs` appended, for example `input.mppg.cs`.
+An existing destination requires `--overwrite`.
+The generated header names only the input filename unless `--full-source-path` is selected.
+Roslyn syntax-tree generation is the default; `--legacy-string-conversion` selects the older string-based generator.
+
+The output is a file-based C# application, with package directives derived from the Playground build's dependency catalog.
+Run it with a compatible .NET SDK:
+
+```sh
+dotnet run output.cs
+```
+
+A successful conversion does not establish that the generated application builds or executes successfully.
+Building it can require restoring its declared packages.
+Check both generated-program execution and interpreter results when comparing the two paths.

@@ -31,30 +31,8 @@ The interactive mode is the default, in case no argument is provided.
 
 `nancy-playground run script.mppg --output-trace` also writes a JSON Lines trace of the run to `script.trace.jsonl`, for a checker to verify; [JSON computation traces](/docs/json-trace.md) describes its records.
 
-`--help` is also available.
-```
-USAGE:
-    nancy-playground [OPTIONS] [COMMAND]
-
-OPTIONS:
-    -h, --help           Prints help information
-    -o, --output-mode    How the output is formatted. Available options: ConvertReferencePrints, MppgClassic, NancyNew (default)
-    -r, --run-mode       How the computations are performed. Available options are PerStatement (computes the result of each line as it comes), ExpressionsBased (computes only as needed, e.g. for plots and value prints). Default: ExpressionsBased
-    -e, --on-error       Specifies what to do when an error occurs. Available options: Stop (default), Continue
-        --no-welcome     Mutes the welcome message
-        --no-gui         Never shows a plot in a GUI window, overriding the gui option of each plot command. The image is still written, and its path printed. Has no effect on plotTikz, which uses no GUI
-        --echo           Echoes user input in interactive mode. Default: true in run mode, false in interactive mode
-        --line-input     Reads whole lines instead of using the interactive line editor. Default: enabled when the input is piped
-        --verbose        If enabled, the program prints out additional information about the execution, such as the time taken during parsing. Default: false
-        --version        If used, the program prints out the version and immediately terminates
-        --export-root    Directory the files exported by the session are saved in, i.e. plots, !export and !convert. Relative paths are resolved against it. Default: the current directory
-
-COMMANDS:
-    run <file>        Runs a .mppg script
-    interactive       Interactive mode, where the user can input MPPG lines one by one
-    convert <file>    Converts a .mppg file to a Nancy program
-    manual            Shows the MPPG syntax manual and exits. Optionally filter by a search query
-```
+See the [command-line guide](docs/cli.md) for execution and cache modes, error policies, interactive commands, plots and C# conversion.
+Use `nancy-playground --help` or `nancy-playground run --help` for the options accepted by the installed build.
 
 # Installation
 
