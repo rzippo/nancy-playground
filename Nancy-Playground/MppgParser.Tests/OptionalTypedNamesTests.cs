@@ -325,6 +325,36 @@ public class OptionalTypedNamesTests
         Assert.Equal([1, 2], program.Errors.Select(e => e.Line).Distinct());
     }
 
+    /// <summary>Checks the default against an input on which the two parses disagree.</summary>
+    [Fact]
+    public void TheDefaultReportsTheTypedError()
+    {
+        const string source = "f := bucket(2, 5)\ng := (f (f))";
+        var typed = Program.FromText(source, null, diagnostics: DiagnosticParse.TypedParse).Errors.Select(Display).ToArray();
+        var ordinary = Program.FromText(source, null, diagnostics: DiagnosticParse.UntypedReparse).Errors.Select(Display).ToArray();
+        Assert.NotEmpty(typed);
+        Assert.NotEqual(typed, ordinary);
+        Assert.Equal(typed, Program.FromText(source).Errors.Select(Display));
+    }
+
+    /// <summary>Checks each public overload that accepts a diagnostic parse.</summary>
+    [Fact]
+    public void PublicEntryPointsUseTypedDiagnosticsByDefault()
+    {
+        (Type Type, string Method)[] entries =
+        [
+            (typeof(Program), "FromText"), (typeof(Program), "ToNancyCode"), (typeof(Program), "ToNancyCodeTree"),
+            (typeof(Statements.Statement), "FromLine"), (typeof(ExpressionParsing), "Parse")
+        ];
+        foreach (var (type, method) in entries)
+        {
+            var parameters = type.GetMethods().Where(m => m.Name == method)
+                .SelectMany(m => m.GetParameters()).Where(p => p.Name == "diagnostics").ToList();
+            Assert.NotEmpty(parameters);
+            Assert.All(parameters, p => Assert.Equal(DiagnosticParse.TypedParse, p.DefaultValue));
+        }
+    }
+
     private static object Display(SyntaxErrorInfo e) =>
         (e.Line, e.Column, e.SourceLine, e.PreviousLine, e.ShowPreviousLine, e.Message, e.Hint);
 
