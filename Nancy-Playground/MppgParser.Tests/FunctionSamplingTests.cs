@@ -1,4 +1,7 @@
+using Antlr4.Runtime;
 using Unipi.Nancy.Expressions;
+using Unipi.Nancy.Playground.MppgParser.Visitors;
+using Grammar = Unipi.MppgParser.Grammar;
 using Unipi.Nancy.MinPlusAlgebra;
 using Unipi.Nancy.Numerics;
 
@@ -34,6 +37,20 @@ public class FunctionSamplingTests
         var expression = Assert.IsAssignableFrom<RationalExpression>(ExpressionParsing.Parse(sample, state));
 
         Assert.Equal(new Rational(expected), expression.Compute());
+
+        var typed = MppgParsing.Create(sample, ErrorRecovery.FirstError, state: state, typedNames: true);
+        var entry = typed.ParseOrThrow(parser => parser.expressionEntry());
+        Assert.Equal(Grammar.MppgParser.FUNCTION_VARIABLE, entry.Start.Type);
+        var value = Assert.IsAssignableFrom<RationalExpression>(entry.expression().Accept(new ExpressionVisitor(state)));
+        Assert.Equal(new Rational(expected), value.Compute());
+
+        var lexer = new Grammar.MppgLexer(CharStreams.fromString(sample));
+        var stock = new Grammar.MppgParser(new CommonTokenStream(lexer));
+        stock.SeedVariableTypes(state);
+        var tree = stock.expressionEntry();
+        Assert.Equal(0, stock.NumberOfSyntaxErrors);
+        var ordinary = Assert.IsAssignableFrom<RationalExpression>(tree.expression().Accept(new ExpressionVisitor(state)));
+        Assert.Equal(new Rational(expected), ordinary.Compute());
     }
 
     public static IEnumerable<object[]> ConversionCases()
