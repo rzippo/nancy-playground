@@ -149,8 +149,9 @@ public record class Program
                 continue;
 
             var token = directive.Start;
-            var lines = token.StartIndex >= 0
-                ? SourceLineExtractor.ExtractLines(text, token.StartIndex)
+            var charIndex = SourceLineExtractor.CharIndexOfLine(text, token.Line, token.Column);
+            var lines = charIndex is int index
+                ? SourceLineExtractor.ExtractLines(text, index)
                 : null;
 
             var declaresAVersion = SyntaxVersion.TryParseShebang(directiveText, out var version);

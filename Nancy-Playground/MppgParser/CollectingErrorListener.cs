@@ -9,7 +9,7 @@ namespace Unipi.Nancy.Playground.MppgParser;
 /// One syntax error, with everything needed to report it: where it is, what to say about it, and the source around it.
 /// </summary>
 /// <param name="Line">The line the error is on, counted from one.</param>
-/// <param name="Column">The column the error is at, counted from zero.</param>
+/// <param name="Column">The code-point column the error is at, counted from zero.</param>
 /// <param name="Message">What to tell the reader, rewritten from what ANTLR said where a pattern recognised the error.</param>
 /// <param name="Type">Whether the lexer or the parser reported it.</param>
 /// <param name="OffendingText">The token, or the character, that could not be used.</param>
@@ -171,7 +171,7 @@ internal static class SourceLineExtractor
         if (string.IsNullOrEmpty(text) || charIndex < 0 || charIndex >= text.Length)
             return null;
 
-        var lineStart = text.LastIndexOf('\n', Math.Max(0, charIndex - 1)) + 1;
+        var lineStart = (charIndex == 0 ? -1 : text.LastIndexOf('\n', charIndex - 1)) + 1;
         var lineEnd = text.IndexOf('\n', charIndex);
         if (lineEnd < 0)
             lineEnd = text.Length;
@@ -182,7 +182,7 @@ internal static class SourceLineExtractor
         if (lineStart > 0)
         {
             var prevEnd = lineStart - 1;
-            var prevStart = text.LastIndexOf('\n', Math.Max(0, prevEnd - 1)) + 1;
+            var prevStart = (prevEnd == 0 ? -1 : text.LastIndexOf('\n', prevEnd - 1)) + 1;
             previous = text[prevStart..prevEnd].TrimEnd('\r');
         }
 
@@ -190,7 +190,9 @@ internal static class SourceLineExtractor
     }
 
     /// <summary>
-    /// The absolute character index of a 1-based line and 0-based column, or null if past the end.
+    /// Returns the UTF-16 index for a one-based line and zero-based code-point column.
+    /// An empty input or a missing line returns null.
+    /// Columns beyond the line stop at its newline or the final UTF-16 code unit.
     /// </summary>
     public static int? CharIndexOfLine(string text, int line1Based, int col0Based)
     {
@@ -207,8 +209,16 @@ internal static class SourceLineExtractor
             i++;
         }
 
-        var index = i + col0Based;
-        return index < text.Length ? index : text.Length - 1;
+        if (line != targetLine)
+            return null;
+
+        for (var column = 0; column < col0Based && i < text.Length && text[i] != '\n'; column++)
+        {
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                i++;
+            i++;
+        }
+        return i < text.Length ? i : text.Length - 1;
     }
 }
 
@@ -250,7 +260,9 @@ public sealed class DiagnosticLexerErrorListener : IAntlrErrorListener<int>
 
         // read from the input: a lexer reports the error with no offending symbol, passing zero
         var character = text is not null && charIndex is int index
-            ? text[index].ToString()
+            ? char.IsHighSurrogate(text[index]) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])
+                ? text.Substring(index, 2)
+                : text[index].ToString()
             : null;
 
         var error = new LexerError(
@@ -291,8 +303,11 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
         RecognitionException e)
     {
         var text = SourceLineExtractor.GetText(offendingSymbol?.TokenSource?.InputStream);
-        var lines = text is not null && offendingSymbol?.StartIndex is int start and >= 0
-            ? SourceLineExtractor.ExtractLines(text, start)
+        var charIndex = text is null || offendingSymbol?.Type == TokenConstants.EOF
+            ? null
+            : SourceLineExtractor.CharIndexOfLine(text, line, charPositionInLine);
+        var lines = text is not null && charIndex is int index
+            ? SourceLineExtractor.ExtractLines(text, index)
             : null;
         var position = new SourcePosition(line, charPositionInLine, lines?.Line, lines?.Previous);
 
@@ -334,7 +349,7 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
             // the keyword says what the mistake was, where the brackets only suggest where to look, so it comes first
             DefaultHint: VersionedKeywords.TryGetUsedAsNameHint(
                 VersionedKeywords.TokensOfLine(parser.TokenStream, offendingSymbol)),
-            ReadableMessage: QuotedFromSource(msg, e, offendingSymbol, text),
+            ReadableMessage: QuotedFromSource(e, offendingSymbol, offendingSymbol?.InputStream),
             Recovery: parser.ErrorHandler is RecordingErrorStrategy strategy
                 ? strategy.Recovery
                 : ParserRecovery.None,
@@ -354,17 +369,17 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
     /// ANTLR quotes the span from the start of the alternative to the token it stopped at, taken from the tokens, so <c>( floor comp</c> comes out as <c>(floorcomp</c>; see the messages of [Parr13] §9.1.
     /// The span is read from the source instead, and clipped to the line the error is on, a span that opens on the line before being quoted as the newline it starts with.
     /// </remarks>
-    private static string? QuotedFromSource(string message, RecognitionException? e, IToken? offending, string? text)
+    private static string? QuotedFromSource(RecognitionException? e, IToken? offending, ICharStream? input)
     {
-        if (e is not NoViableAltException viable || offending is null || text is null)
+        if (e is not NoViableAltException viable || offending is null || input is null)
             return null;
 
         var start = viable.StartToken?.StartIndex ?? offending.StartIndex;
         var stop = offending.StopIndex;
-        if (start < 0 || stop < start || stop >= text.Length)
+        if (start < 0 || stop < start || stop >= input.Size)
             return null;
 
-        var span = text[start..(stop + 1)];
+        var span = input.GetText(Interval.Of(start, stop));
         var lastBreak = span.LastIndexOf('\n');
         if (lastBreak >= 0)
             span = span[(lastBreak + 1)..];

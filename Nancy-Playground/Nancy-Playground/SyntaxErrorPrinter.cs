@@ -1,3 +1,4 @@
+using System.Text;
 using Spectre.Console;
 using Unipi.Nancy.Playground.MppgParser;
 
@@ -48,7 +49,14 @@ internal static class SyntaxErrorPrinter
             return;
 
         const string indent = "\t   ";
-        var column = Math.Clamp(error.Column, 0, error.SourceLine.Length);
+        var column = 0;
+        var codePoints = 0;
+        foreach (var rune in error.SourceLine.EnumerateRunes())
+        {
+            if (codePoints++ >= error.Column)
+                break;
+            column += rune.Utf16SequenceLength;
+        }
         var length = Math.Clamp(error.OffendingText?.Length ?? 1, 0, error.SourceLine.Length - column);
 
         // The line before only helps when the error is at the start of its line, where what the message is about may have begun earlier.
@@ -56,13 +64,13 @@ internal static class SyntaxErrorPrinter
         if (error.PreviousLine is not null && error.Column == 0 && error.ShowPreviousLine)
             console.MarkupLine($"[gray]{indent}{EscapeMarkup(error.PreviousLine)}[/]");
 
-        var before = EscapeMarkup(error.SourceLine[..column]);
-        var offending = EscapeMarkup(error.SourceLine.Substring(column, length));
-        var after = EscapeMarkup(error.SourceLine[(column + length)..]);
+        var before = error.SourceLine[..column].Replace("\t", "    ");
+        var offending = error.SourceLine.Substring(column, length).Replace("\t", "    ");
+        var after = error.SourceLine[(column + length)..].Replace("\t", "    ");
 
-        console.MarkupLine($"[gray]{indent}{before}[/][{color}]{offending}[/][gray]{after}[/]");
+        console.MarkupLine($"[gray]{indent}{EscapeMarkup(before)}[/][{color}]{EscapeMarkup(offending)}[/][gray]{EscapeMarkup(after)}[/]");
 
-        var caret = new string(' ', column) + new string('^', Math.Max(1, length));
+        var caret = new string(' ', before.GetCellWidth()) + new string('^', Math.Max(1, offending.GetCellWidth()));
         console.MarkupLine($"[{color}]{indent}{caret}[/]");
     }
 

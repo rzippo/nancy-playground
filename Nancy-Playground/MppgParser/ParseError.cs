@@ -1,3 +1,4 @@
+using System.Text;
 using Antlr4.Runtime;
 
 namespace Unipi.Nancy.Playground.MppgParser;
@@ -180,19 +181,22 @@ internal sealed record LexerError(SourcePosition Position, string? Character, st
     {
         get
         {
-            if (Position.SourceLine is not { } line || Position.Column < 0 || Position.Column >= line.Length)
+            if (Position.SourceLine is not { } line || Position.Column < 0)
                 return false;
 
             var assignment = AssignmentOutsideAString(line);
-            if (assignment < 0 || Position.Column >= assignment)
+            if (assignment < 0)
                 return false;
 
-            // what stands before the assignment is the name being written, so nothing else can stand there
-            return line[..assignment]
-                .Where((_, column) => column != Position.Column)
-                .All(character => char.IsLetterOrDigit(character)
-                    || character is '_' or '-'
-                    || char.IsWhiteSpace(character));
+            int column = 0;
+            foreach (var character in line.AsSpan(0, assignment).EnumerateRunes())
+            {
+                if (column++ == Position.Column)
+                    continue;
+                if (!Rune.IsLetterOrDigit(character) && character.Value is not ('_' or '-') && !Rune.IsWhiteSpace(character))
+                    return false;
+            }
+            return Position.Column < column;
         }
     }
 
