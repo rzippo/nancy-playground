@@ -462,6 +462,23 @@ public class JsonTraceTests
         Assert.Equal("assignment", (string?)Assert.Single(records)["kind"]);
     }
 
+    /// <summary>Checks that omitting --syntax-errors selects the typed trace when the two parses disagree.</summary>
+    [Fact]
+    public void TheDefaultTraceReportsTheTypedError()
+    {
+        const string script = "f := bucket(2, 5)\ng := (f (f))";
+        var (exit, records) = RunTraceRecords(script);
+        var (typedExit, typed) = RunTraceRecords(script, options: ["--syntax-errors", "TypedParse"]);
+        var (ordinaryExit, ordinary) = RunTraceRecords(script, options: ["--syntax-errors", "UntypedReparse"]);
+
+        Assert.Equal(1, exit);
+        Assert.Equal(1, typedExit);
+        Assert.Equal(1, ordinaryExit);
+        Assert.Equal("error", (string?)records[1]["kind"]);
+        Assert.False(JToken.DeepEquals(typed[1], ordinary[1]));
+        Assert.True(JToken.DeepEquals(new JArray(typed), new JArray(records)));
+    }
+
     /// <summary>
     /// Checks that an incomplete assignment produces JSON error records and exit code one.
     /// </summary>
