@@ -4487,7 +4487,7 @@ public partial class MppgParser : Parser {
 					State = 567;
 					if (!(Precpred(Context, 2))) throw new FailedPredicateException(this, "Precpred(Context, 2)");
 					State = 568;
-					if (!(!IsFunctionOperandStart(2))) throw new FailedPredicateException(this, "!IsFunctionOperandStart(2)");
+					if (!(!SumOperandContainsFunction(2))) throw new FailedPredicateException(this, "!SumOperandContainsFunction(2)");
 					State = 569;
 					((NumberSumSubMinMaxContext)_localctx).op = TokenStream.LT(1);
 					_la = TokenStream.LA(1);
@@ -6688,7 +6688,7 @@ public partial class MppgParser : Parser {
 	private bool numberExpression_sempred(NumberExpressionContext _localctx, int predIndex) {
 		switch (predIndex) {
 		case 15: return Precpred(Context, 2);
-		case 16: return !IsFunctionOperandStart(2);
+		case 16: return !SumOperandContainsFunction(2);
 		}
 		return true;
 	}

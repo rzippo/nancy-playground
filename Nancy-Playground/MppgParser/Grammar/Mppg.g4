@@ -847,8 +847,9 @@ segmentLeftClosedRightClosed: '[' endpoint numberExpression? endpoint ']';
 // One hierarchy of tiers, sum -> product -> unary -> atom, so that the atoms are spelled once and every construct takes the operand granularity it needs.
 // A mixed scalar/function operator binds its scalar side at the product tier: f + 1/2 takes the whole fraction, and f - x + y groups as (f - x) + y.
 // The same left edge as the product tier, so the scalar side of 1 + 2 + f is 1 + 2.
+// The sum stops before an operand that holds a curve, so the scalar side of 1 + 2 * f + g is 1.
 numberExpression
-    : numberExpression {!IsFunctionOperandStart(2)}? op=(PLUS|MINUS|WEDGE|VEE) numberProductExpression #numberSumSubMinMax
+    : numberExpression {!SumOperandContainsFunction(2)}? op=(PLUS|MINUS|WEDGE|VEE) numberProductExpression #numberSumSubMinMax
     | numberProductExpression #numberSumAtom
     ;
 
