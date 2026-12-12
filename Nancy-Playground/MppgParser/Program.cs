@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Unipi.Nancy.Expressions;
 using Unipi.MppgParser.Grammar;
 using Unipi.Nancy.Playground.MppgParser.Statements;
 using Unipi.Nancy.Playground.MppgParser.Statements.Formatters;
@@ -258,6 +259,39 @@ public record class Program
     }
 
     /// <summary>
+    /// Converts this program to code with a cache policy for generated Nancy.Expressions evaluations.
+    /// </summary>
+    /// <param name="useNancyExpressions">True to emit Nancy.Expressions code; required when a cache policy is supplied.</param>
+    /// <param name="useCodeTrees">True to emit through the Roslyn syntax-tree generator.</param>
+    /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
+    /// <exception cref="InvalidOperationException">The program has no source text to convert.</exception>
+    /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
+    public List<string> ToNancyCode(bool useNancyExpressions, bool useCodeTrees, CacheSettings? cacheSettings)
+    {
+        if (Text.IsNullOrWhiteSpace())
+            throw new InvalidOperationException("Program text not available!");
+
+        return ToNancyCode(Text, useNancyExpressions, useCodeTrees, syntaxVersion: SyntaxVersion, force: true, cacheSettings);
+    }
+
+    /// <summary>
+    /// Converts this program to a C# syntax tree with a cache policy for generated Nancy.Expressions evaluations.
+    /// </summary>
+    /// <param name="useNancyExpressions">True to emit Nancy.Expressions code; required when a cache policy is supplied.</param>
+    /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
+    /// <exception cref="InvalidOperationException">The program has no source text to convert.</exception>
+    /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
+    public CompilationUnitSyntax ToNancyCodeTree(bool useNancyExpressions, CacheSettings? cacheSettings)
+    {
+        if (Text.IsNullOrWhiteSpace())
+            throw new InvalidOperationException("Program text not available!");
+
+        return ToNancyCodeTree(Text, useNancyExpressions, syntaxVersion: SyntaxVersion, force: true, cacheSettings);
+    }
+
+    /// <summary>
     /// Converts MPPG program text to Nancy code.
     /// </summary>
     /// <param name="text">The program to convert.</param>
@@ -274,19 +308,45 @@ public record class Program
         SyntaxVersion? syntaxVersion = null,
         bool force = false
     )
+        => ToNancyCode(text, useNancyExpressions, useCodeTrees, syntaxVersion, force, cacheSettings: null);
+
+    /// <summary>
+    /// Converts MPPG program text to code with a cache policy for generated Nancy.Expressions evaluations.
+    /// </summary>
+    /// <param name="text">The program to convert.</param>
+    /// <param name="useNancyExpressions">True to emit Nancy.Expressions code; required when a cache policy is supplied.</param>
+    /// <param name="useCodeTrees">True to emit through the Roslyn syntax-tree generator.</param>
+    /// <param name="syntaxVersion">The syntax version used when none is declared, or forced when requested.</param>
+    /// <param name="force">True to override the declared syntax version.</param>
+    /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
+    /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
+    public static List<string> ToNancyCode(
+        string text,
+        bool useNancyExpressions,
+        bool useCodeTrees,
+        SyntaxVersion? syntaxVersion,
+        bool force,
+        CacheSettings? cacheSettings)
     {
+        if (cacheSettings is not null && !useNancyExpressions)
+            throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
         if (useCodeTrees)
-            return NancyCodeTreeRenderer.RenderLines(ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force));
+        {
+            return NancyCodeTreeRenderer.RenderLines(ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings));
+        }
+        else
+        {
+            var parse = MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force);
 
-        var parse = MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force);
+            var programContext = parse.ParseOrThrow(static parser => parser.program());
+            MppgBaseVisitor<List<string>> visitor = useNancyExpressions
+                ? new ToNancyExpressionsCodeVisitor(parse.DeclaredSyntaxVersion, cacheSettings)
+                : new ToNancyCodeVisitor(parse.DeclaredSyntaxVersion);
+            var code = programContext.Accept(visitor);
 
-        var programContext = parse.ParseOrThrow(static parser => parser.program());
-        MppgBaseVisitor<List<string>> visitor = useNancyExpressions
-            ? new ToNancyExpressionsCodeVisitor(parse.DeclaredSyntaxVersion)
-            : new ToNancyCodeVisitor(parse.DeclaredSyntaxVersion);
-        var code = programContext.Accept(visitor);
-
-        return code;
+            return code;
+        }
     }
 
     /// <summary>
@@ -304,11 +364,31 @@ public record class Program
         SyntaxVersion? syntaxVersion = null,
         bool force = false
     )
+        => ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings: null);
+
+    /// <summary>
+    /// Converts MPPG program text to a C# syntax tree with a cache policy for generated Nancy.Expressions evaluations.
+    /// </summary>
+    /// <param name="text">The program to convert.</param>
+    /// <param name="useNancyExpressions">True to emit Nancy.Expressions code; required when a cache policy is supplied.</param>
+    /// <param name="syntaxVersion">The syntax version used when none is declared, or forced when requested.</param>
+    /// <param name="force">True to override the declared syntax version.</param>
+    /// <param name="cacheSettings">The policy passed to generated evaluations, or null to keep each expression's own settings.</param>
+    /// <exception cref="ArgumentException">A cache policy is supplied for the plain Nancy target.</exception>
+    /// <exception cref="Exceptions.SyntaxErrorException">The text does not parse.</exception>
+    public static CompilationUnitSyntax ToNancyCodeTree(
+        string text,
+        bool useNancyExpressions,
+        SyntaxVersion? syntaxVersion,
+        bool force,
+        CacheSettings? cacheSettings)
     {
+        if (cacheSettings is not null && !useNancyExpressions)
+            throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
         var parse = MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force);
         var programContext = parse.ParseOrThrow(static parser => parser.program());
         var compilationUnit = useNancyExpressions
-            ? new ToNancyExpressionsCodeTreeVisitor(parse.DeclaredSyntaxVersion).ToCompilationUnit(programContext)
+            ? new ToNancyExpressionsCodeTreeVisitor(parse.DeclaredSyntaxVersion, cacheSettings).ToCompilationUnit(programContext)
             : new ToNancyCodeTreeVisitor(parse.DeclaredSyntaxVersion).ToCompilationUnit(programContext);
         return NancyCodeTreeCleanup.RemoveRedundantParentheses(compilationUnit);
     }

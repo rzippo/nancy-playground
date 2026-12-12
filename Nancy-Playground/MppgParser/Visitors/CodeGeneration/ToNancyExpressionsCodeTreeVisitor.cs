@@ -16,10 +16,12 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
 {
     private readonly HashSet<string> _declaredVariables = [];
     private readonly SyntaxVersion _syntaxVersion;
+    private readonly ExpressionSyntax? _evaluationSettings;
 
-    public ToNancyExpressionsCodeTreeVisitor(SyntaxVersion syntaxVersion)
+    public ToNancyExpressionsCodeTreeVisitor(SyntaxVersion syntaxVersion, CacheSettings? cacheSettings = null)
     {
         _syntaxVersion = syntaxVersion == default ? SyntaxVersion.Latest : syntaxVersion;
+        _evaluationSettings = cacheSettings is null ? null : ParseExpression(CachePolicyCode.ExpressionSettings(cacheSettings));
     }
 
     /// <summary>
@@ -63,7 +65,8 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
         NancyCodeTreeBuilder.VisitStatementLine(context, this);
 
     public override GeneratedCode VisitAssignment(Unipi.MppgParser.Grammar.MppgParser.AssignmentContext context) =>
-        NancyCodeTreeBuilder.VisitAssignment(context, this, _declaredVariables, GetDeclarationType);
+        NancyCodeTreeBuilder.VisitAssignment(context, this, _declaredVariables, GetDeclarationType,
+            nameExpression: _evaluationSettings is not null);
 
     public override GeneratedCode VisitExpressionCommand(
         Unipi.MppgParser.Grammar.MppgParser.ExpressionCommandContext context) =>
@@ -85,10 +88,10 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
             _ => "var"
         };
 
-    private static ExpressionSyntax PrintedExpression(ExpressionSyntax expression, ExpressionType expressionType) =>
+    private ExpressionSyntax PrintedExpression(ExpressionSyntax expression, ExpressionType expressionType) =>
         expressionType == ExpressionType.Function
-            ? CallMember(CallMember(expression, "Compute"), "ToCodeString")
-            : CallMember(expression, "Compute");
+            ? CallMember(ComputeExpression(expression), "ToCodeString")
+            : ComputeExpression(expression);
 
     public override GeneratedCode VisitEncNumberVariableExp(
         Unipi.MppgParser.Grammar.MppgParser.EncNumberVariableExpContext context) =>
@@ -204,21 +207,21 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
 
     public override GeneratedCode VisitRateLatency(Unipi.MppgParser.Grammar.MppgParser.RateLatencyContext context)
     {
-        var rate = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
-        var latency = ComputeNumber(context.GetChild(4).Accept(this).SingleExpression());
+        var rate = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
+        var latency = ComputeExpression(context.GetChild(4).Accept(this).SingleExpression());
         return CurveExpression("ratency", ObjectCreate("RateLatencyServiceCurve", rate, latency));
     }
 
     public override GeneratedCode VisitTokenBucket(Unipi.MppgParser.Grammar.MppgParser.TokenBucketContext context)
     {
-        var rate = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
-        var burst = ComputeNumber(context.GetChild(4).Accept(this).SingleExpression());
+        var rate = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
+        var burst = ComputeExpression(context.GetChild(4).Accept(this).SingleExpression());
         return CurveExpression("bucket", ObjectCreate("SigmaRhoArrivalCurve", burst, rate));
     }
 
     public override GeneratedCode VisitDelayFunction(Unipi.MppgParser.Grammar.MppgParser.DelayFunctionContext context)
     {
-        var delay = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
+        var delay = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
         return CurveExpression("delay", ObjectCreate("DelayServiceCurve", delay));
     }
 
@@ -230,8 +233,8 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
 
     public override GeneratedCode VisitAffineFunction(Unipi.MppgParser.Grammar.MppgParser.AffineFunctionContext context)
     {
-        var slope = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
-        var constant = ComputeNumber(context.GetChild(4).Accept(this).SingleExpression());
+        var slope = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
+        var constant = ComputeExpression(context.GetChild(4).Accept(this).SingleExpression());
         return CurveExpression("affine", ObjectCreate("Curve",
             ObjectCreate("Sequence", CollectionOf(
                 ObjectCreate("Point", IntLiteral(0), constant),
@@ -241,16 +244,16 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
 
     public override GeneratedCode VisitStepFunction(Unipi.MppgParser.Grammar.MppgParser.StepFunctionContext context)
     {
-        var o = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
-        var h = ComputeNumber(context.GetChild(4).Accept(this).SingleExpression());
+        var o = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
+        var h = ComputeExpression(context.GetChild(4).Accept(this).SingleExpression());
         return CurveExpression("step", ObjectCreate("StepCurve", h, o));
     }
 
     public override GeneratedCode VisitStairFunction(Unipi.MppgParser.Grammar.MppgParser.StairFunctionContext context)
     {
-        var o = ComputeNumber(context.GetChild(2).Accept(this).SingleExpression());
-        var l = ComputeNumber(context.GetChild(4).Accept(this).SingleExpression());
-        var h = ComputeNumber(context.GetChild(6).Accept(this).SingleExpression());
+        var o = ComputeExpression(context.GetChild(2).Accept(this).SingleExpression());
+        var l = ComputeExpression(context.GetChild(4).Accept(this).SingleExpression());
+        var h = ComputeExpression(context.GetChild(6).Accept(this).SingleExpression());
         return CurveExpression("stair", CallMember(ObjectCreate("StairCurve", h, l), "DelayBy", o));
     }
 
@@ -378,14 +381,26 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
         var result = context.functionSumStart().Accept(this).SingleExpression();
         foreach (var suffix in context.functionSumSuffix())
         {
-            result = suffix switch
+            switch (suffix)
             {
-                Unipi.MppgParser.Grammar.MppgParser.FunctionSumSubMinMaxSuffixContext sum =>
-                    ApplyFunctionFunctionSum(result, sum.op.Type, sum.functionProductExpression().Accept(this).SingleExpression()),
-                Unipi.MppgParser.Grammar.MppgParser.FunctionShiftMinMaxSuffixContext shift =>
-                    ApplyFunctionNumberSum(result, shift.op.Type, shift.numberProductExpression().Accept(this).SingleExpression()),
-                _ => throw new InvalidOperationException($"Unexpected function sum suffix: {suffix.GetType().Name}")
-            };
+                case Unipi.MppgParser.Grammar.MppgParser.FunctionSumSubMinMaxSuffixContext sum:
+                    result = ApplyFunctionFunctionSum(result, sum.op.Type, sum.functionProductExpression().Accept(this).SingleExpression());
+                    break;
+                case Unipi.MppgParser.Grammar.MppgParser.FunctionShiftMinMaxSuffixContext shift:
+                    var right = shift.numberProductExpression().Accept(this).SingleExpression();
+                    result = shift.op.Type switch
+                    {
+                        Unipi.MppgParser.Grammar.MppgParser.PLUS => CallMember(result, "VerticalShift", right),
+                        Unipi.MppgParser.Grammar.MppgParser.MINUS => CallMember(result, "VerticalShift",
+                            PrefixUnaryExpression(SyntaxKind.UnaryMinusExpression, ParenthesizedExpression(right))),
+                        Unipi.MppgParser.Grammar.MppgParser.WEDGE => CallMember(result, "Minimum", ConstantCurveExpression(right)),
+                        Unipi.MppgParser.Grammar.MppgParser.VEE => CallMember(result, "Maximum", ConstantCurveExpression(right)),
+                        _ => throw new InvalidOperationException($"Unexpected operation type: {shift.op.Type}")
+                    };
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unexpected function sum suffix: {suffix.GetType().Name}");
+            }
         }
         return GeneratedCode.Expression(result);
     }
@@ -394,7 +409,14 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
     {
         var first = context.numberExpression().Accept(this).SingleExpression();
         var second = context.functionProductExpression().Accept(this).SingleExpression();
-        return GeneratedCode.Expression(ApplyNumberFunctionSum(first, context.op.Type, second));
+        return GeneratedCode.Expression(context.op.Type switch
+        {
+            Unipi.MppgParser.Grammar.MppgParser.PLUS => CallMember(second, "VerticalShift", first),
+            Unipi.MppgParser.Grammar.MppgParser.MINUS => CallMember(CallMember(second, "Negate"), "VerticalShift", first),
+            Unipi.MppgParser.Grammar.MppgParser.WEDGE => CallMember(second, "Minimum", ConstantCurveExpression(first)),
+            Unipi.MppgParser.Grammar.MppgParser.VEE => CallMember(second, "Maximum", ConstantCurveExpression(first)),
+            _ => throw new InvalidOperationException($"Unexpected operation type: {context.op.Type}")
+        });
     }
 
     public override GeneratedCode VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context)
@@ -465,44 +487,25 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
             _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
         };
 
-    private static ExpressionSyntax ApplyFunctionNumberSum(ExpressionSyntax left, int operationType, ExpressionSyntax right) =>
-        operationType switch
-        {
-            Unipi.MppgParser.Grammar.MppgParser.PLUS => CallMember(left, "VerticalShift", right),
-            Unipi.MppgParser.Grammar.MppgParser.MINUS => CallMember(left, "VerticalShift",
-                PrefixUnaryExpression(SyntaxKind.UnaryMinusExpression, ParenthesizedExpression(right))),
-            Unipi.MppgParser.Grammar.MppgParser.WEDGE => CallMember(left, "Minimum", ConstantCurveExpression(right)),
-            Unipi.MppgParser.Grammar.MppgParser.VEE => CallMember(left, "Maximum", ConstantCurveExpression(right)),
-            _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
-        };
-
-    private static ExpressionSyntax ApplyNumberFunctionSum(ExpressionSyntax left, int operationType, ExpressionSyntax right) =>
-        operationType switch
-        {
-            Unipi.MppgParser.Grammar.MppgParser.PLUS => CallMember(right, "VerticalShift", left),
-            Unipi.MppgParser.Grammar.MppgParser.MINUS => CallMember(CallMember(right, "Negate"), "VerticalShift", left),
-            Unipi.MppgParser.Grammar.MppgParser.WEDGE => CallMember(right, "Minimum", ConstantCurveExpression(left)),
-            Unipi.MppgParser.Grammar.MppgParser.VEE => CallMember(right, "Maximum", ConstantCurveExpression(left)),
-            _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
-        };
-
     public override GeneratedCode VisitAssertion(Unipi.MppgParser.Grammar.MppgParser.AssertionContext context) =>
-        NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: ComputeNumber);
+        NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: ComputeExpression);
 
     public override GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context) =>
-        NancyCodeTreeBuilder.VisitStringExpression(context, ComputeNumber);
+        NancyCodeTreeBuilder.VisitStringExpression(context, ComputeExpression);
 
     public override GeneratedCode VisitPlotCommand(Unipi.MppgParser.Grammar.MppgParser.PlotCommandContext context) =>
-        NancyCodeTreeBuilder.VisitPlotCommand(context, this, materialize: ComputeNumber, _declaredVariables);
+        NancyCodeTreeBuilder.VisitPlotCommand(context, this, materialize: ComputeExpression, _declaredVariables);
 
     public override GeneratedCode VisitPlotTikzCommand(Unipi.MppgParser.Grammar.MppgParser.PlotTikzCommandContext context) =>
-        NancyCodeTreeBuilder.VisitPlotTikzCommand(context, this, materialize: ComputeNumber, _declaredVariables);
+        NancyCodeTreeBuilder.VisitPlotTikzCommand(context, this, materialize: ComputeExpression, _declaredVariables);
 
-    private static ExpressionSyntax ComputeNumber(ExpressionSyntax expression) =>
-        CallMember(expression, "Compute");
+    private ExpressionSyntax ComputeExpression(ExpressionSyntax expression) =>
+        _evaluationSettings is null
+            ? CallMember(expression, "Compute")
+            : CallMember(expression, "Compute", _evaluationSettings);
 
-    private static ExpressionSyntax ConstantCurveExpression(ExpressionSyntax value) =>
-        Invoke(Member(IdentifierName("Expressions"), "FromCurve"), ConstantCurveCode(ComputeNumber(value)));
+    private ExpressionSyntax ConstantCurveExpression(ExpressionSyntax value) =>
+        Invoke(Member(IdentifierName("Expressions"), "FromCurve"), ConstantCurveCode(ComputeExpression(value)));
 
     private static GeneratedCode CurveExpression(string name, ExpressionSyntax curve) =>
         GeneratedCode.Expression(Invoke(

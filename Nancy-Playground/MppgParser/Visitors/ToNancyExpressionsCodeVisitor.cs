@@ -6,6 +6,7 @@ using Unipi.Nancy.Expressions.Nodes;
 using Unipi.Nancy.MinPlusAlgebra;
 using Unipi.Nancy.Playground.MppgParser.Statements;
 using Unipi.Nancy.Playground.MppgParser.Utility;
+using Unipi.Nancy.Playground.MppgParser.Visitors.CodeGeneration;
 
 namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 
@@ -13,10 +14,12 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
 {
     private readonly HashSet<string> DeclaredVariables = [];
     private readonly SyntaxVersion _syntaxVersion;
+    private readonly string _evaluationSettingsCode;
 
-    public ToNancyExpressionsCodeVisitor(SyntaxVersion syntaxVersion = default)
+    public ToNancyExpressionsCodeVisitor(SyntaxVersion syntaxVersion = default, CacheSettings? cacheSettings = null)
     {
         _syntaxVersion = syntaxVersion == default ? SyntaxVersion.Latest : syntaxVersion;
+        _evaluationSettingsCode = cacheSettings is null ? "" : CachePolicyCode.ExpressionSettings(cacheSettings);
     }
 
     public override List<string> VisitExpression(Unipi.MppgParser.Grammar.MppgParser.ExpressionContext context) =>
@@ -132,16 +135,21 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
             // throw new InvalidOperationException("Expression code empty");
             result = [$"// {lhs} = ...;"];
         else if (expressionCode.Count == 1)
-            result = [$"{lhs} = {expressionCode.Single()};"];
+            result = [$"{lhs} = {NameAssignedExpression(expressionCode.Single(), name)};"];
         else
         {
-            expressionCode[^1] = $"{lhs} = {expressionCode[^1]};";
+            expressionCode[^1] = $"{lhs} = {NameAssignedExpression(expressionCode[^1], name)};";
             result = expressionCode;
         }
 
         DeclaredVariables.Add(name);
         return result;
     }
+
+    private string NameAssignedExpression(string expressionCode, string name)
+        => _evaluationSettingsCode.Length == 0
+            ? expressionCode
+            : $"({expressionCode}).WithName({Microsoft.CodeAnalysis.CSharp.SyntaxFactory.Literal(name).ToFullString()})";
 
     private static string GetDeclarationType(
         Unipi.MppgParser.Grammar.MppgParser.ExpressionContext expressionContext) =>
@@ -171,9 +179,9 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         var expression = expressionContext.Accept(this).Single();
 
         if (expressionContext.GetExpressionType() == ExpressionType.Function)
-            return [$"Console.WriteLine(({expression}).Compute().ToCodeString());"];
+            return [$"Console.WriteLine(({expression}).Compute({_evaluationSettingsCode}).ToCodeString());"];
         else
-            return [$"Console.WriteLine(({expression}).Compute());"];
+            return [$"Console.WriteLine(({expression}).Compute({_evaluationSettingsCode}));"];
     }
 
     public override List<string> VisitPlotCommand(Unipi.MppgParser.Grammar.MppgParser.PlotCommandContext context)
@@ -185,7 +193,7 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         var lines = new List<string>();
         // Need to extract Curve objects from CurveExpression for plotting
         lines.Add("var plotBytes = ScottPlots.ToScottPlotImage(");
-        lines.Add($"\t[{functionsToPlot.Select(f => $"{f}.Compute()").JoinText(", ")}],");
+        lines.Add($"\t[{functionsToPlot.Select(f => $"{f}.Compute({_evaluationSettingsCode})").JoinText(", ")}],");
         lines.Add("\tsettings: new ScottPlotSettings(){");
 
         // now print the parsed arguments for ScottPlotSettings
@@ -222,7 +230,7 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         var lines = new List<string>();
         // Need to extract Curve objects from CurveExpression for plotting
         lines.Add("var plotTikzCode = TikzPlots.ToTikzPlotCode(");
-        lines.Add($"\t[{functionsToPlot.Select(f => $"{f}.Compute()").JoinText(", ")}],");
+        lines.Add($"\t[{functionsToPlot.Select(f => $"{f}.Compute({_evaluationSettingsCode})").JoinText(", ")}],");
         lines.Add($"\t[{functionsToPlot.Select(f => $"\"{f}\"").JoinText(", ")}],");
         lines.Add("\tsettings: new TikzPlotSettings(){");
 
@@ -431,12 +439,12 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         if (leftType == ExpressionType.Function && rightType == ExpressionType.Number)
         {
             leftExpr = ComputeExpression(leftExpr);
-            rightExpr = ToConstantCurveCode(WrapRationalExpression(rightExpr));
+            rightExpr = ToConstantCurveCode(ComputeExpression(rightExpr));
             rightType = ExpressionType.Function;
         }
         else if (leftType == ExpressionType.Number && rightType == ExpressionType.Function)
         {
-            leftExpr = ToConstantCurveCode(WrapRationalExpression(leftExpr));
+            leftExpr = ToConstantCurveCode(ComputeExpression(leftExpr));
             rightExpr = ComputeExpression(rightExpr);
             leftType = ExpressionType.Function;
         }
@@ -659,7 +667,7 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
 
     private string ConstantCurveExpressionCode(string value)
     {
-        var wrappedValue = WrapRationalExpression(value);
+        var wrappedValue = ComputeExpression(value);
         return $"Expressions.FromCurve({ToConstantCurveCode(wrappedValue)})";
     }
 
@@ -801,7 +809,7 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
 
     /// <summary>
     /// Determines if a context expression is a literal rational or a variable reference / computed value that resolves to a RationalExpression.
-    /// In the latter case, the generated code wraps with .Compute().
+    /// In the latter case, the generated code computes the expression.
     /// </summary>
     private string WrapRationalExpressionIfNeeded(Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext context)
     {
@@ -816,33 +824,23 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
             if(expression is RationalNumberExpression re)
                 return re.Value.ToExplicitCodeString();
             else
-                return WrapRationalExpression(expressionCode);
+                return ComputeExpression(expressionCode);
         }
         catch
         {
             // Fallback: if any error occurs, assume we need to wrap with .Compute()
             // Example: variable reference that is not known at this time
-            return WrapRationalExpression(expressionCode);
+            return ComputeExpression(expressionCode);
         }
     }
 
     /// <summary>
-    /// Determines if a context expression is a literal rational or a variable reference / computed value that resolves to a RationalExpression.
-    /// In the latter case, the generated code wraps with .Compute().
-    /// </summary>
-    private string WrapRationalExpression(string expressionCode)
-    {
-        // todo: simplify code by omitting parentheses when not needed
-        return ComputeExpression(expressionCode);
-    }
-
-    /// <summary>
     /// Emits the code that computes an expression.
-    /// The expression is parenthesized, so that .Compute() applies to all of it and not to its last operand.
+    /// The expression is parenthesized so that Compute applies to all of it.
     /// </summary>
-    private static string ComputeExpression(string expressionCode)
+    private string ComputeExpression(string expressionCode)
     {
-        return $"({expressionCode}).Compute()";
+        return $"({expressionCode}).Compute({_evaluationSettingsCode})";
     }
 
     public override List<string> VisitRateLatency(Unipi.MppgParser.Grammar.MppgParser.RateLatencyContext context)

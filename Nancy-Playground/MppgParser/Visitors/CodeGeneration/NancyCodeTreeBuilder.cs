@@ -98,11 +98,14 @@ internal static class NancyCodeTreeBuilder
         Unipi.MppgParser.Grammar.MppgParser.AssignmentContext context,
         MppgBaseVisitor<GeneratedCode> visitor,
         HashSet<string> declaredVariables,
-        Func<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext, string> getDeclarationType)
+        Func<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext, string> getDeclarationType,
+        bool nameExpression = false)
     {
         var name = context.GetChild(0).GetText();
         var expressionContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.ExpressionContext>(0);
         var expression = expressionContext.Accept(visitor).SingleExpression();
+        if (nameExpression)
+            expression = CallMember(expression, "WithName", LiteralExpression(SyntaxKind.StringLiteralExpression, Literal(name)));
 
         StatementSyntax statement;
         if (declaredVariables.Add(name))
