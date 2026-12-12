@@ -279,7 +279,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             return true;
 
         var typePreservingArgument = TryGetTypePreservingCallArgumentStart(lookaheadIndex);
-        if (typePreservingArgument > 0)
+        if (typePreservingArgument != NotFound)
             return ExpressionSegmentContainsFunction(typePreservingArgument);
 
         // version-gated keywords can be used as variable names in older versions
@@ -288,6 +288,9 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
 
         return false;
     }
+
+    // What a scan returns where the tokens from its index are not what it looks for.
+    private const int NotFound = -1;
 
     // True if the tokens from lookaheadIndex are a call of one of the given keywords.
     private bool IsCallOf(int lookaheadIndex, HashSet<string> starters)
@@ -300,36 +303,36 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
     }
 
     // Index at which the argument of a type-preserving call, i.e. floor(...) or ceil(...), starts,
-    // or -1 if the tokens from lookaheadIndex are not such a call.
+    // or NotFound if the tokens from lookaheadIndex are not such a call.
     private int TryGetTypePreservingCallArgumentStart(int lookaheadIndex)
     {
-        return IsCallOf(lookaheadIndex, TypePreservingFunctionStarters) ? lookaheadIndex + 2 : -1;
+        return IsCallOf(lookaheadIndex, TypePreservingFunctionStarters) ? lookaheadIndex + 2 : NotFound;
     }
 
     private bool IsScalarFirstProductStart(int index)
     {
         var end = TryGetNumberProductExpressionEnd(index);
-        if (end <= 0)
+        if (end == NotFound)
             return false;
         var op = TokenStream.LT(end).Text;
         return op == "comp" || (op is "*" or "/") && IsFunctionOperandStart(end + 1);
     }
 
     private bool IsNumberProductExpressionStart(int lookaheadIndex) =>
-        TryGetNumberProductExpressionEnd(lookaheadIndex) > 0;
+        TryGetNumberProductExpressionEnd(lookaheadIndex) != NotFound;
 
     // Index just past a chain of number operands joined by the product-level operators, matching numberProductExpression.
     // It stops at an operator whose right side is not a number, which is exactly where a mixed form like 1/2 * f or x * y * f hands over to the function side.
     private int TryGetNumberProductExpressionEnd(int lookaheadIndex)
     {
         var end = TryGetNumberUnaryExpressionEnd(lookaheadIndex);
-        if (end < 0)
-            return -1;
+        if (end == NotFound)
+            return NotFound;
 
         while (IsNumberProductOperator(TokenStream.LT(end)))
         {
             var operandEnd = TryGetNumberUnaryExpressionEnd(end + 1);
-            if (operandEnd < 0)
+            if (operandEnd == NotFound)
                 return end;
 
             end = operandEnd;
@@ -363,23 +366,23 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             return lookaheadIndex + 1;
 
         if (text == "(")
-            return ExpressionSegmentContainsFunction(lookaheadIndex + 1) ? -1 : FindMatchingRightParenthesis(lookaheadIndex);
+            return ExpressionSegmentContainsFunction(lookaheadIndex + 1) ? NotFound : FindMatchingRightParenthesis(lookaheadIndex);
 
         var typePreservingArgument = TryGetTypePreservingCallArgumentStart(lookaheadIndex);
-        if (typePreservingArgument > 0)
-            return ExpressionSegmentContainsFunction(typePreservingArgument) ? -1 : FindMatchingRightParenthesis(typePreservingArgument - 1);
+        if (typePreservingArgument != NotFound)
+            return ExpressionSegmentContainsFunction(typePreservingArgument) ? NotFound : FindMatchingRightParenthesis(typePreservingArgument - 1);
 
         if (IsCallOf(lookaheadIndex, ScalarFunctionStarters))
             return FindMatchingRightParenthesis(lookaheadIndex + 1);
 
         var numberReturningCallEnd = TryGetNumberReturningFunctionCallEnd(lookaheadIndex);
-        if (numberReturningCallEnd > 0)
+        if (numberReturningCallEnd != NotFound)
             return numberReturningCallEnd;
 
         if (IsName(token.Type) && IsNumberVariable(text))
             return lookaheadIndex + 1;
 
-        return -1;
+        return NotFound;
     }
 
     private int FindMatchingRightParenthesis(int leftParenthesisIndex)
@@ -393,7 +396,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
 
             // a statement ends at its line, so an unclosed parenthesis has no match beyond it
             if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
-                return -1;
+                return NotFound;
 
             if (text == "(")
                 depth++;
@@ -449,7 +452,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             }
 
             var numberReturningCallEnd = TryGetNumberReturningFunctionCallEnd(index);
-            if (numberReturningCallEnd > 0)
+            if (numberReturningCallEnd != NotFound)
             {
                 index = numberReturningCallEnd - 1;
                 continue;
@@ -522,7 +525,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             || !IsName(token.Type) && NumberReturningFunctionStarters.Contains(text);
 
         if (!isNumberReturningFunctionCall || TokenStream.LT(lookaheadIndex + 1).Text != "(")
-            return -1;
+            return NotFound;
 
         return FindMatchingRightParenthesis(lookaheadIndex + 1);
     }
