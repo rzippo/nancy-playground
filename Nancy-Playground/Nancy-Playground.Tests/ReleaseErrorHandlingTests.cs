@@ -28,8 +28,8 @@ public class ReleaseErrorHandlingTests
     public void ContinueFormatsRecoveredSyntaxErrorStatementsInRelease()
     {
 #if DEBUG
-        return;
-#else
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
+#endif
         using var script = TemporaryScript.Create(RecoveredSyntaxErrorProgram);
         var (exitCode, output) = Run(script.Path, "Continue");
 
@@ -40,7 +40,6 @@ public class ReleaseErrorHandlingTests
         Assert.Equal(2, output.Split("1 = 2").Length - 1);
         // the statements after the bad one are executed
         Assert.Contains("b = 2", output);
-#endif
     }
 
     /// <summary>
@@ -59,8 +58,8 @@ public class ReleaseErrorHandlingTests
     public void StopExitsNonZeroOnAnExecutionError()
     {
 #if DEBUG
-        return;
-#else
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
+#endif
         using var script = TemporaryScript.Create(ExecutionErrorProgram);
         var (exitCode, output) = Run(script.Path, "Stop");
 
@@ -68,7 +67,6 @@ public class ReleaseErrorHandlingTests
         Assert.Contains("Execution error", output);
         // the run was abandoned at the failing statement, so what follows it never ran
         Assert.DoesNotContain("printExpression", output);
-#endif
     }
 
     /// <summary>
@@ -81,8 +79,8 @@ public class ReleaseErrorHandlingTests
     public void ContinueKeepsExitZeroOnAnExecutionError()
     {
 #if DEBUG
-        return;
-#else
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
+#endif
         using var script = TemporaryScript.Create(ExecutionErrorProgram);
         var (exitCode, output) = Run(script.Path, "Continue");
 
@@ -90,7 +88,6 @@ public class ReleaseErrorHandlingTests
         Assert.Contains("Execution error", output);
         // the statements after the failing one are executed
         Assert.Contains("printExpression", output);
-#endif
     }
 
     /// <summary>
@@ -105,14 +102,13 @@ public class ReleaseErrorHandlingTests
     public void AnExecutionErrorNamesItsLine()
     {
 #if DEBUG
-        return;
-#else
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
+#endif
         using var script = TemporaryScript.Create(ExecutionErrorProgram);
         var (_, output) = Run(script.Path, "Stop");
 
         // the failing statement is the second of the three
         Assert.Contains("Execution error, line 2:", output);
-#endif
     }
 
     private static (int ExitCode, string Output) Run(string path, string onError)

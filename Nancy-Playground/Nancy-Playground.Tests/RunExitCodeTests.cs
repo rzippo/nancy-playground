@@ -55,10 +55,9 @@ public class RunExitCodeTests
     public void ASyntaxErrorUnderContinueExitsZero()
     {
 #if DEBUG
-        return;
-#else
-        Assert.Equal(0, RunScript(SyntaxErrorProgram, "Continue"));
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
 #endif
+        Assert.Equal(0, RunScript(SyntaxErrorProgram, "Continue"));
     }
 
     /// <summary>
@@ -72,10 +71,9 @@ public class RunExitCodeTests
     public void AnExecutionErrorUnderStopExitsOne()
     {
 #if DEBUG
-        return;
-#else
-        Assert.Equal(1, RunScript(ExecutionErrorProgram, "Stop"));
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
 #endif
+        Assert.Equal(1, RunScript(ExecutionErrorProgram, "Stop"));
     }
 
     /// <inheritdoc cref="ASyntaxErrorUnderContinueExitsZero"/>
@@ -83,10 +81,9 @@ public class RunExitCodeTests
     public void AnExecutionErrorUnderContinueExitsZero()
     {
 #if DEBUG
-        return;
-#else
-        Assert.Equal(0, RunScript(ExecutionErrorProgram, "Continue"));
+        Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
 #endif
+        Assert.Equal(0, RunScript(ExecutionErrorProgram, "Continue"));
     }
 
     /// <summary>
