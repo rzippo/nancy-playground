@@ -17,7 +17,9 @@ internal sealed class StatementCannotStartMatcher : IErrorMatcher<ParserError>
         => error.Tokens.Offending is { } token
             && !TokenFacts.EndsTheLine(token)
             && (error.Tokens.Previous is null || TokenFacts.EndsTheLine(error.Tokens.Previous))
-            && error.Expected.AreOnlyTheEndOfTheStatement;
+            && error.Expected.AreOnlyTheEndOfTheStatement
+            // a token opening an assignment's line is named as what stands before the assignment
+            && error.WrittenBeforeAnAssignment is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

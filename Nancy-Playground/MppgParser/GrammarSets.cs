@@ -13,14 +13,21 @@ namespace Unipi.Nancy.Playground.MppgParser;
 /// </remarks>
 internal static class GrammarSets
 {
+    private static readonly Lazy<IntervalSet> ExpressionStart = new(() => StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_expression));
+
     private static readonly Lazy<IReadOnlyList<(string Words, IntervalSet Tokens)>> Named = new(() =>
     [
-        ("an expression", StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_expression)),
+        ("an expression", ExpressionStart.Value),
         ("a function", StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_functionExpression)),
         ("a number", StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_numberExpression)),
         ("a statement", StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_statement)),
         ("a comparison or 'is'", StartSetOf(Unipi.MppgParser.Grammar.MppgParser.RULE_assertionTail))
     ]);
+
+    /// <summary>
+    /// True if a token of <paramref name="type"/> can begin an expression, as a script spells it.
+    /// </summary>
+    public static bool CanStartAnExpression(int type) => ExpressionStart.Value.Contains(type);
 
     /// <summary>
     /// The tokens <paramref name="rule"/> can begin with, read from the ATN of the generated parser, i.e. the network of states described in [Parr13] §13.1.

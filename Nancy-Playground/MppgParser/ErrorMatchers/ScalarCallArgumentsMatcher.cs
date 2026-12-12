@@ -17,6 +17,7 @@ internal sealed class ScalarCallArgumentsMatcher : IErrorMatcher<ParserError>
         => error.Recovery == ParserRecovery.None
             // an assertion is written like a call and is not one: what it takes is a comparison, not a list of arguments
             && !error.Rule.IsInside("assertion")
+            && error.OperatorWithoutItsOperand is null
             && error.Tokens.Offending?.Text is ")" or ","
             && error.Expected.Count > 1
             && CallArity.Says(error.EnclosingCall?.Text) is not null

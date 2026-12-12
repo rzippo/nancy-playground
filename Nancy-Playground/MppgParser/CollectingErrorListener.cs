@@ -53,6 +53,9 @@ public sealed record SyntaxErrorInfo(
     /// </remarks>
     internal ParseError? Source { get; init; }
 
+    /// <summary>Length in UTF-16 code units of the token named by the matcher, if any.</summary>
+    public int? HighlightLength { get; init; }
+
     /// <summary>
     /// What reported the error.
     /// </summary>
@@ -116,11 +119,13 @@ public sealed record SyntaxErrorInfo(
             ShowPreviousLine: rewritten?.ShowPreviousLine ?? true
         )
         {
+            HighlightLength = rewritten?.Position?.Text?.Length,
             Source = error is ParserError parserError ? parserError with
             {
                 Tokens = new ErrorTokens(DetachedToken.Copy(parserError.Tokens.Offending),
                     DetachedToken.Copy(parserError.Tokens.Previous), DetachedToken.Copy(parserError.Tokens.Next)),
                 Rule = parserError.Rule with { StartToken = DetachedToken.Copy(parserError.Rule.StartToken) },
+                AlternativesFrom = DetachedToken.Copy(parserError.AlternativesFrom),
                 LineTokens = parserError.LineTokens?.Select(token => DetachedToken.Copy(token)!).ToArray()
             } : error
         };
@@ -364,6 +369,9 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
                 ? strategy.Recovery
                 : ParserRecovery.None,
             LineTokens: lineTokens,
+            AlternativesFrom: e is NoViableAltException { StartToken: { TokenIndex: >= 0 } start } && start.TokenIndex < tokens.Size
+                ? tokens.Get(start.TokenIndex)
+                : null,
             Version: (tokens.TokenSource as Unipi.MppgParser.Grammar.MppgLexer)?.SyntaxVersion is { } version
                 ? new SyntaxVersion(version.Major, version.Minor)
                 : null);

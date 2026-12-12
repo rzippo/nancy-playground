@@ -15,7 +15,8 @@ internal sealed class AssertionComparisonMatcher : IErrorMatcher<ParserError>
     public bool Recognises(ParserError error)
         => error.Rule.IsInside("assertion")
             && error.Tokens.Offending?.Text is ")"
-            && error.Recovery == ParserRecovery.None;
+            && error.Recovery == ParserRecovery.None
+            && error.OperatorWithoutItsOperand is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

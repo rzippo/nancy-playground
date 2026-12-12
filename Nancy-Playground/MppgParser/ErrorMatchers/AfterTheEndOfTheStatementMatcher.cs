@@ -20,10 +20,13 @@ internal sealed class AfterTheEndOfTheStatementMatcher : IErrorMatcher<ParserErr
             && error.Tokens.Previous is not null
             && !TokenFacts.EndsTheLine(error.Tokens.Previous)
             && error.Expected.AreOnlyTheEndOfTheStatement
+            && error.WrittenBeforeAnAssignment is null
             // an infix operation of a later version reads as a name after the statement, and is not one
             && error.KeywordOfALaterVersion is null
             // brackets after a constant are that constant being called, not text after a statement
-            && error.NullaryConstantGivenBrackets is null;
+            && error.NullaryConstantGivenBrackets is null
+            // and brackets after a number are that number being sampled
+            && error.NumberGivenBrackets is null;
 
     /// <inheritdoc/>
     public RewrittenMessage Write(ParserError error)

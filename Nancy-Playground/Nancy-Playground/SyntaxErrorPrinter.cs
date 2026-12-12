@@ -57,7 +57,7 @@ internal static class SyntaxErrorPrinter
                 break;
             column += rune.Utf16SequenceLength;
         }
-        var length = Math.Clamp(error.OffendingText?.Length ?? 1, 0, error.SourceLine.Length - column);
+        var length = Math.Clamp(error.HighlightLength ?? error.OffendingText?.Length ?? 1, 0, error.SourceLine.Length - column);
 
         // The line before only helps when the error is at the start of its line, where what the message is about may have begun earlier.
         // Whether it helps at all is the matcher's to say, through RewrittenMessage.ShowPreviousLine: a message naming a token on the offending line stands on its own, and the extra line then reads as an error spanning two, the message having named one line number.

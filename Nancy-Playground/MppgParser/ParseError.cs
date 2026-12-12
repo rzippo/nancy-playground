@@ -240,6 +240,10 @@ internal sealed record LexerError(SourcePosition Position, string? Character, st
 /// </param>
 /// <param name="DefaultHint">What to add to the message, where something is known beyond it.</param>
 /// <param name="Version">The syntax version the input was read with, which decides the words that are keywords in it.</param>
+/// <param name="AlternativesFrom">
+/// Where the parser started to choose the alternative it found none for, or null where the error is of another kind.
+/// The parser reads ahead from there to the offending token, so what went wrong can stand anywhere in between.
+/// </param>
 internal sealed record ParserError(
     SourcePosition Position,
     ErrorTokens Tokens,
@@ -252,7 +256,8 @@ internal sealed record ParserError(
     string? ReadableMessage = null,
     ParserRecovery Recovery = ParserRecovery.None,
     IReadOnlyList<IToken>? LineTokens = null,
-    SyntaxVersion? Version = null
+    SyntaxVersion? Version = null,
+    IToken? AlternativesFrom = null
 ) : ParseError(Position, ReadableMessage ?? ParserMessage, DefaultHint)
 {
     /// <inheritdoc/>
@@ -280,7 +285,7 @@ internal sealed record ParserError(
     /// A name the program declares is its own, whatever it spells.
     /// </remarks>
     public (IToken Token, string Keyword, SyntaxVersion IntroducedIn)? KeywordOfALaterVersion
-        => Version is not { } inForce
+        => Version is not { } inForce || WrittenBeforeAnAssignment is not null
             ? null
             : OperationOfALaterVersion(Tokens.Offending, inForce)
                 ?? OperationOfALaterVersion(EnclosingCall, inForce);
@@ -456,6 +461,9 @@ internal sealed record ParserError(
     {
         get
         {
+            if (WrittenBeforeAnAssignment is not null)
+                return null;
+
             if (Rule.IsInside("plotArg") || Rule.IsInside("assertion"))
                 return null;
 
@@ -515,6 +523,101 @@ internal sealed record ParserError(
                 : null;
 
     /// <summary>
+    /// The first name never declared that the parser read ahead over before finding no alternative, or null where it read over none.
+    /// </summary>
+    /// <remarks>
+    /// Where the parser knows the kinds of the names, one never declared has neither, so no alternative of an expression can take it, but the parser may read past it before it gives up.
+    /// A name followed by <c>:=</c> is being declared, so it is not one of these.
+    /// </remarks>
+    public IToken? UndeclaredNameReadAhead
+    {
+        get
+        {
+            if (AlternativesFrom is not { } from || LineTokens is null || Tokens.Offending is not { } offending)
+                return null;
+
+            var tokens = LineTokens.Where(token => token.Channel == TokenConstants.DefaultChannel).ToList();
+            for (var i = 0; i < tokens.Count && tokens[i].TokenIndex < offending.TokenIndex; i++)
+            {
+                if (tokens[i].TokenIndex >= from.TokenIndex
+                    && tokens[i].Type == Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+                    && !IsDeclared(tokens[i].Text)
+                    && (i + 1 >= tokens.Count || tokens[i + 1].Type != Unipi.MppgParser.Grammar.MppgLexer.ASSIGN))
+                    return tokens[i];
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The number written with the brackets of a sample, or null where the line samples none.
+    /// </summary>
+    /// <remarks>
+    /// Where the parser knows the name for a number, it ends the expression before the bracket and reports the bracket, so the name is read before it.
+    /// A fact rather than a matcher's own reading, since <see cref="ErrorMatchers.WrongKindOfVariableMatcher"/> says so and <see cref="ErrorMatchers.AfterTheEndOfTheStatementMatcher"/> has to keep quiet about it.
+    /// </remarks>
+    public IToken? NumberGivenBrackets
+        => Tokens.Offending?.Text == "("
+            && Tokens.Previous is { } name
+            && name.Type == Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+            && DeclaredVariables.TryGetValue(name.Text, out var kind)
+            && kind == Unipi.MppgParser.Grammar.MppgParser.VariableType.Number
+                ? name
+                : null;
+
+    /// <summary>
+    /// The infix operator the offending token follows where that token cannot begin its operand, or null where it follows none or can begin one.
+    /// </summary>
+    /// <remarks>
+    /// The matcher names a missing operand only when the token cannot start any expression.
+    /// The grammar can impose further restrictions on the kind of operand.
+    /// </remarks>
+    public IToken? OperatorWithoutItsOperand
+        => Tokens.Offending is { } offending
+            && !TokenFacts.EndsTheLine(offending)
+            && !GrammarSets.CanStartAnExpression(offending.Type)
+            && Tokens.Previous is { } previous
+            && InfixOperators.Contains(previous.Text)
+            && previous.Type != Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER
+                ? previous
+                : null;
+
+    private static readonly HashSet<string> InfixOperators =
+        ["+", "-", "*", "/", "/\\", "\\/", "*_", "*^", "/_", "/^", "comp", "div", "mod"];
+
+    /// <summary>
+    /// What the line writes before its <c>:=</c> besides the name it assigns to, with that name, or null where the line writes nothing else there or assigns nothing.
+    /// </summary>
+    /// <remarks>
+    /// An assignment opens its line with the name and the <c>:=</c> after it, so anything else before the <c>:=</c> is the mistake, wherever the parser stopped up to it: at that token, at the name it does not know, or at the <c>:=</c> it cannot read in an expression.
+    /// The name is the one just before the <c>:=</c> where that is a name, as in <c>( f := 1</c>, and otherwise the one opening the line, as in <c>n ( := 1</c>.
+    /// A fact rather than a matcher's own reading, since one matcher says so and others have to keep quiet about it.
+    /// </remarks>
+    public (IToken Stray, IToken Name)? WrittenBeforeAnAssignment
+    {
+        get
+        {
+            if (LineTokens is null || Tokens.Offending is not { } offending)
+                return null;
+
+            var tokens = LineTokens
+                .Where(token => token.Channel == TokenConstants.DefaultChannel && !TokenFacts.EndsTheLine(token))
+                .ToList();
+            var assign = tokens.FindIndex(token => token.Type == Unipi.MppgParser.Grammar.MppgLexer.ASSIGN);
+            if (assign < 2 || offending.TokenIndex > tokens[assign].TokenIndex)
+                return null;
+
+            if (tokens[assign - 1].Type == Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER)
+                return (tokens[0], tokens[assign - 1]);
+            else if (tokens[0].Type == Unipi.MppgParser.Grammar.MppgLexer.IDENTIFIER)
+                return (tokens[1], tokens[0]);
+            else
+                return null;
+        }
+    }
+
+    /// <summary>
     /// The hyphenated operator the line splits with spaces, with the token to point at, or null where it splits none.
     /// </summary>
     /// <remarks>
@@ -527,6 +630,9 @@ internal sealed record ParserError(
     {
         get
         {
+            if (WrittenBeforeAnAssignment is not null)
+                return null;
+
             if (LineTokens is not { Count: > 2 } tokens)
                 return null;
 

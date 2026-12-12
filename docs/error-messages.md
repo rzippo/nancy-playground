@@ -28,7 +28,7 @@ a test can ask every matcher whether it claims an error, without any of them wri
 The checks further down are built on that.
 
 The matchers are held in a registry and tried in turn, and the first that recognises the error answers.
-There is one registry for the errors of the parser, holding seventeen of them, and one for the errors of the lexer, holding three.
+The parser and lexer each have a matcher registry.
 Between them they cover the mistakes met so far:
 a keyword used as a variable name, an argument list too short or too long, an interval missing an extreme, a name a plot cannot take, an assignment written with `=`, and so on.
 
@@ -44,7 +44,7 @@ Instead, an error is first collected into an object holding what is known about 
 Keeping the kinds apart means a matcher never has to check what it was given:
 one that reads a grammar rule cannot receive an error from the lexer.
 
-These classes also answer questions about the error, each computed once and read by whoever needs it:
+The error classes expose facts that several matchers use:
 whether the line uses a keyword as a name, which call a token stands inside, whether the round brackets of the line are balanced.
 When two matchers need the same check, it goes on the error object, not inside either of them.
 That way neither has to know about the other.

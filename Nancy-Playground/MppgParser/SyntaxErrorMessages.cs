@@ -24,6 +24,8 @@ internal static class SyntaxErrorMessages
         new SplitHyphenatedOperatorMatcher(),
         new NullaryConstantMatcher(),
         new AssignmentOperatorMatcher(),
+        new WrittenBeforeAnAssignmentMatcher(),
+        new OperatorWithoutItsOperandMatcher(),
         new MissingTokenMatcher(),
         new WrongNumberOfArgumentsMatcher(),
         new AfterTheEndOfTheStatementMatcher(),
