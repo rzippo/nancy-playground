@@ -73,25 +73,25 @@ internal sealed record ExpectedTokens(IReadOnlyList<string> Names, IReadOnlyList
 }
 
 /// <summary>
-/// What the parser did to carry on past the error, where it did anything.
+/// The repair ANTLR proposed when it reported the error.
 /// </summary>
 /// <remarks>
-/// The two recoveries are reported the same way, with no exception and through the same call, so the parser is asked which one it made rather than its message read for the answer.
+/// The parser records the proposed repair for the error message and skips the rest of the statement.
 /// </remarks>
 internal enum ParserRecovery
 {
     /// <summary>
-    /// Nothing: the error was raised rather than recovered from.
+    /// ANTLR raised an error without proposing a repair.
     /// </summary>
     None,
 
     /// <summary>
-    /// A token was invented, which is a bracket left open or a separator left out.
+    /// ANTLR proposed inserting a token, such as a closing bracket or a separator.
     /// </summary>
     MissingToken,
 
     /// <summary>
-    /// A token was dropped, which is one too many.
+    /// ANTLR proposed deleting an extra token.
     /// </summary>
     UnwantedToken
 }
@@ -232,7 +232,7 @@ internal sealed record LexerError(SourcePosition Position, string? Character, st
 /// <param name="Exception">The exception type, or null for a recovery reported without an exception.</param>
 /// <param name="DeclaredVariables">The variables declared up to the error, which a name has to be among to be one.</param>
 /// <param name="ParserMessage">What ANTLR said about it.</param>
-/// <param name="Recovery">What the parser did to carry on, which is what tells a token it invented from one it dropped.</param>
+/// <param name="Recovery">Whether ANTLR identified a missing or an extra token.</param>
 /// <param name="LineTokens">The tokens of the line the error is on, which is where a call the rule stack lost is read from.</param>
 /// <param name="ReadableMessage">
 /// The same, with the quoted input taken from the source rather than from the tokens joined together, or null where there is nothing to repair.

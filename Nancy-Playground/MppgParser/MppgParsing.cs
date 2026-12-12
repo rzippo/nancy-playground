@@ -10,8 +10,7 @@ namespace Unipi.Nancy.Playground.MppgParser;
 internal enum ErrorRecovery
 {
     /// <summary>
-    /// Skips past the error and keeps parsing, so that the statements after a bad one are parsed too.
-    /// Collects every error of the input.
+    /// Skips the rest of a statement after a parser error and collects errors on subsequent lines.
     /// </summary>
     CollectAll,
 
@@ -44,11 +43,13 @@ public enum DiagnosticParse
 }
 
 /// <summary>
-/// Records which recovery the parser is reporting, a token it had to invent or one it had to drop, which [Parr13] §9.3 calls single-token insertion and single-token deletion.
+/// Records whether ANTLR proposes a single-token insertion or deletion [Parr13] §9.3 and skips the rest of the statement after reporting the error.
 /// </summary>
 /// <remarks>
-/// Both are reported with no exception and through the same listener call, so the recovery is read here, where the parser tells the two apart itself, rather than from the wording of the message.
-/// It holds only while the report is being made, which is when the listener reads it.
+/// ANTLR reports both through the same listener call without an exception.
+/// The listener reads the proposed recovery during that call.
+/// Throwing a mismatch after the report leaves the rule through its error handler before ANTLR can delete a newline or continue parsing the same line.
+/// The parser is already recovering, so it skips to the end of the line without reporting the mismatch again.
 /// </remarks>
 internal class RecordingErrorStrategy : DefaultErrorStrategy
 {
@@ -64,6 +65,7 @@ internal class RecordingErrorStrategy : DefaultErrorStrategy
         try
         {
             base.ReportMissingToken(recognizer);
+            throw new InputMismatchException(recognizer);
         }
         finally
         {
@@ -78,12 +80,63 @@ internal class RecordingErrorStrategy : DefaultErrorStrategy
         try
         {
             base.ReportUnwantedToken(recognizer);
+            throw new InputMismatchException(recognizer);
         }
         finally
         {
             Recovery = ParserRecovery.None;
         }
     }
+
+    /// <summary>
+    /// The tokens that end a statement: a line break always does, since no statement continues past one.
+    /// </summary>
+    private static readonly IntervalSet StatementEnd = new(Unipi.MppgParser.Grammar.MppgLexer.NEW_LINE, TokenConstants.EOF);
+
+    /// <summary>
+    /// While recovering from an error, supplies a token missing at the end of the statement rather than failing on it.
+    /// </summary>
+    /// <remarks>
+    /// Each rule left open at the end of a line still expects its closing token, and the default fails for each, recovering by a walk of every open rule: the cost grows with the square of the nesting.
+    /// The failures would not be reported, since a report waits until a token matches, so the statement ends as it would, with its rules closed at once.
+    /// </remarks>
+    public override IToken RecoverInline(Parser recognizer)
+    {
+        if (InErrorRecoveryMode(recognizer) && StatementEnd.Contains(recognizer.InputStream.LA(1)))
+            return GetMissingSymbol(recognizer);
+        else
+            return base.RecoverInline(recognizer);
+    }
+
+    /// <summary>
+    /// Resumes the program at the next line even when ANTLR detects a mismatch between statements.
+    /// </summary>
+    /// <remarks>
+    /// The error handler of the program rule would return from the whole program, losing the statements that follow.
+    /// </remarks>
+    public override void Sync(Parser recognizer)
+    {
+        try
+        {
+            base.Sync(recognizer);
+        }
+        catch (InputMismatchException e) when (recognizer.Context is Unipi.MppgParser.Grammar.MppgParser.ProgramContext)
+        {
+            ReportError(recognizer, e);
+            Recover(recognizer, e);
+        }
+    }
+
+    /// <summary>
+    /// Skips to the end of the statement, leaving the newline for the program rule.
+    /// </summary>
+    /// <remarks>
+    /// Recovering at a token inside a nest can make each open rule read the rest of the line again.
+    /// Two missing arguments can fail in the same parser state at the same newline.
+    /// Each failure exits its rule, and only the enclosing program or preamble consumes the newline.
+    /// </remarks>
+    public override void Recover(Parser recognizer, RecognitionException e)
+        => ConsumeUntil(recognizer, StatementEnd);
 }
 
 /// <summary>
@@ -175,6 +228,19 @@ internal static class MppgParsing
     public static string NormalizeLineEndings(string text)
         => text.ReplaceLineEndings("\n").Replace('\v', '\n');
 
+    /// <summary>
+    /// Preserves statement boundaries during lexical recovery.
+    /// </summary>
+    private sealed class StatementLexer(ICharStream input) : Unipi.MppgParser.Grammar.MppgLexer(input)
+    {
+        /// <summary>Leaves the line break for the parser when the lexer reaches it inside an invalid token.</summary>
+        public override void Recover(LexerNoViableAltException e)
+        {
+            if (InputStream.Index == e.StartIndex || InputStream.LA(1) != '\n')
+                base.Recover(e);
+        }
+    }
+
     /// <param name="text">The input to parse.</param>
     /// <param name="recovery">What to do at the first error.</param>
     /// <param name="syntaxVersion">The version to lex with, or null to take the one the input declares.</param>
@@ -201,7 +267,7 @@ internal static class MppgParsing
         var errors = new List<SyntaxErrorInfo>();
 
         var inputStream = new FastTextCodePointCharStream(NormalizeLineEndings(text));
-        var lexer = new Unipi.MppgParser.Grammar.MppgLexer(inputStream);
+        var lexer = new StatementLexer(inputStream);
         if (syntaxVersion is { } version)
         {
             if (force)

@@ -158,10 +158,10 @@ One for a mixed case such as `(f + x)`, which has to keep the path it already to
 Parsers are built by `MppgParsing.Create`, which removes the default error listeners and installs the ones that collect errors (§9.2).
 Building one by hand would put ANTLR's own messages on standard error, from a library that is also used by the tests and by the CLI.
 
-That factory also decides what the parser does after an error.
-ANTLR can skip ahead and carry on, a step it calls recovery (§9.3), and that is what lets one parse report more than one error.
-Whole programs are parsed that way, so the statements after a bad one are still read, and `run --on-error Continue` reports all of them.
-Every other entry point stops at the first error, since recovery moves the reported position away from the failure that caused it.
+`Program.FromText` requests line recovery so that `run --on-error Continue` can execute later statements.
+After a parser error within a statement, recovery skips to the next newline or the end of input.
+A failure between statements can still end the parse early.
+Conversion and standalone statement and expression parses stop at the first error.
 
 ANTLR ships a strategy that stops at the first error by throwing, `BailErrorStrategy` (§9.5), and it is not used here.
 It throws before notifying the listeners, so the error never reaches the collector and there is nothing left to render.
