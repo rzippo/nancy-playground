@@ -543,69 +543,68 @@ public class CodeConversion
         Assert.DoesNotContain("NOT IMPLEMENTED", fullCode);
     }
 
-    // The expected text is the Nancy member name alone: the direct-API profile reads it straight off
-    // the operand ((f).IsX), the Expressions one materializes first (((f).Compute()).IsX), and both
-    // wrap the whole access in a further "(!...)" when negated, so the member name is what is stable
-    // to match across all four combinations this theory covers.
-    public static IEnumerable<object[]> PropertyAssertionConversionTestCases =>
-        new List<(string statement, string expected)>
-        {
-            ("assert(f is subadditive)", "IsSubAdditive"),
-            ("assert(f is not superadditive)", "IsSuperAdditive"),
-            ("assert(f is ua)", "IsUltimatelyAffine"),
-            ("assert(f is ultimatelyaffine)", "IsUltimatelyAffine"),
-        }
-        .SelectMany(
-            testCase => new[]
-            {
-                new object[] { testCase.statement, false, testCase.expected },
-                new object[] { testCase.statement, true, testCase.expected }
-            });
-
-    [Theory]
-    [MemberData(nameof(PropertyAssertionConversionTestCases))]
-    public void PropertyAssertionConversionEmitsExpectedCall(
-        string statement,
-        bool useNancyExpressions,
-        string expected)
+    /// <summary>Pairs the expression API flag with the code tree flag.</summary>
+    public static TheoryData<bool, bool> ConversionProfiles => new()
     {
-        var code = Program.ToNancyCode(
-            $"""
-            f := affine(1, 0)
-            {statement}
-            """,
-            useNancyExpressions);
+        { false, false },
+        { false, true },
+        { true, false },
+        { true, true }
+    };
 
-        var fullCode = string.Join(Environment.NewLine, code);
+    /// <summary>Checks property access, computation and negation for every supported spelling.</summary>
+    [Theory]
+    [MemberData(nameof(ConversionProfiles))]
+    public void PropertyAssertionsUseTheAvailableMember(bool expressions, bool trees)
+    {
+        foreach (var (name, property) in AssertProperties.ByName)
+        {
+            if (property.Applicability != AssertProperties.Applicability.Scalar)
+                Check("f", name, property, true);
+            if (property.Applicability != AssertProperties.Applicability.Function)
+                Check("x", name, property, false);
+        }
 
-        Assert.Contains(expected, fullCode);
-        Assert.DoesNotContain("NOT IMPLEMENTED", fullCode);
+        void Check(string variable, string name, AssertProperties.Definition property, bool isCurve)
+        {
+            var code = Program.ToNancyCode(
+                $"""
+                f := affine(1, 0)
+                x := 7/2
+                assert({variable} is {name})
+                assert({variable} is not {name})
+                """, expressions, trees);
+            var accesses = code.Where(line => line.Contains("Console.WriteLine")).ToList();
+            Assert.Equal(2, accesses.Count);
+            var compute = expressions && (!isCurve || typeof(Unipi.Nancy.Expressions.CurveExpression).GetProperty(property.NancyMember) is null);
+            foreach (var access in accesses)
+            {
+                Assert.Contains("." + property.NancyMember, access);
+                Assert.Equal(compute, access.Contains(".Compute()"));
+            }
+            Assert.DoesNotContain("!", accesses[0]);
+            Assert.Contains("!", accesses[1]);
+        }
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void CodeTreeConversionEmitsPropertyAssertions(bool useNancyExpressions)
+    /// <summary>Selects the syntax tree or string generator.</summary>
+    public static TheoryData<bool> Generators => new()
     {
-        var tree = Program.ToNancyCodeTree(
-            """
-            f := affine(1, 0)
-            x := 7/2
-            assert(f is subadditive)
-            assert(f is not superadditive)
-            assert(x is integer)
-            assert(x is finite)
-            """,
-            useNancyExpressions);
+        true,
+        false,
+    };
 
-        var code = string.Join(Environment.NewLine, NancyCodeTreeRenderer.RenderLines(tree));
-
-        Assert.DoesNotContain("NOT IMPLEMENTED", code);
-        Assert.Contains("IsSubAdditive", code);
-        var negated = Assert.Single(NancyCodeTreeRenderer.RenderLines(tree), line => line.Contains("IsSuperAdditive"));
-        Assert.Contains("!f.", negated);
-        Assert.Contains("IsInteger", code);
-        Assert.Contains("IsFinite", code);
+    /// <summary>Checks that generated property code passes the clearing flag and threshold to Compute.</summary>
+    [Theory]
+    [MemberData(nameof(Generators))]
+    public void PropertyAssertionsPassTheClearingPolicyToCompute(bool trees)
+    {
+        var code = Program.ToNancyCode("f := affine(1, 0)\nassert(f is subadditive)", true, trees, null, false,
+            new Unipi.Nancy.Expressions.CacheSettings { ClearOperandsWhenComputed = true, CheapCacheElementThreshold = 3 });
+        var assertion = Assert.Single(code, line => line.Contains("IsSubAdditive"));
+        Assert.Contains(".Compute(", assertion);
+        Assert.Contains("ClearOperandsWhenComputed = true", assertion);
+        Assert.Contains("CheapCacheElementThreshold = 3", assertion);
     }
 
     // Rational.Floor() and Rational.Ceil() return a BigInteger: emitted without a cast back to

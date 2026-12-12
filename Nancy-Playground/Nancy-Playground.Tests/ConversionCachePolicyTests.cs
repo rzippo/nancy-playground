@@ -29,7 +29,7 @@ public class ConversionCachePolicyTests
         """;
 
     /// <summary>
-    /// Supplies cache settings for both converters and four statements that compute f.
+    /// Supplies cache settings for both converters and statements that compute f.
     /// </summary>
     /// <remarks>
     /// The unnamed sum stays cached when clearing is disabled or the threshold exceeds its curve's element count.
@@ -41,7 +41,7 @@ public class ConversionCachePolicyTests
         {
             var cases = new TheoryData<bool, bool, int, string, bool>();
             foreach (var useCodeTrees in new[] { false, true })
-            foreach (var statement in new[] { "f", "h := ratency(hdev(f, g), 1)", "assert(f >= g)", "f(1)" })
+            foreach (var statement in new[] { "f", "h := ratency(hdev(f, g), 1)", "assert(f >= g)", "f(1)", "assert(f is finite)" })
             {
                 // With release disabled, the sum stays cached even though threshold zero makes it eligible.
                 cases.Add(useCodeTrees, false, 0, statement, true);
@@ -93,6 +93,22 @@ public class ConversionCachePolicyTests
     /// False selects the legacy string generator; true selects the Roslyn syntax-tree generator.
     /// </summary>
     public static TheoryData<bool> Generators => new() { false, true };
+
+    /// <summary>Checks that generated subadditivity assertions leave f unevaluated while finiteness computes g.</summary>
+    [Theory]
+    [MemberData(nameof(Generators))]
+    public void GeneratedAssertionsComputeOnlyTheConvolutionThatNeedsItsValue(bool useCodeTrees)
+    {
+        const string script = """
+            f := bucket(2, 3) * bucket(3, 5)
+            g := bucket(3, 4) * bucket(4, 6)
+            assert(f is subadditive)
+            assert(f is not subadditive)
+            assert(g is finite)
+            """;
+        var code = ParserProgram.ToNancyCode(script, true, useCodeTrees);
+        Assert.Equal(0, CompileAndExecute(code, "return !f.IsComputed && g.IsComputed ? 0 : 1;"));
+    }
 
     /// <summary>
     /// Reassigning f preserves its variable name and cached value when hdev consumes it while clearing is enabled.
