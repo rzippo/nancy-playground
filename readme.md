@@ -29,6 +29,8 @@ nancy-playground run ./Examples/hal-04513292v1.mppg
 
 The interactive mode is the default, in case no argument is provided.
 
+`nancy-playground run script.mppg --output-trace` also writes a JSON Lines trace of the run to `script.trace.jsonl`, for a checker to verify; [JSON computation traces](/docs/json-trace.md) describes its records.
+
 `--help` is also available.
 ```
 USAGE:
