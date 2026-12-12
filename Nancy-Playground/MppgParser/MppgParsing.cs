@@ -173,7 +173,7 @@ internal static class MppgParsing
     {
         var errors = new List<SyntaxErrorInfo>();
 
-        var inputStream = CharStreams.fromString(NormalizeLineEndings(text));
+        var inputStream = new FastTextCodePointCharStream(NormalizeLineEndings(text));
         var lexer = new Unipi.MppgParser.Grammar.MppgLexer(inputStream);
         if (syntaxVersion is { } version)
         {
