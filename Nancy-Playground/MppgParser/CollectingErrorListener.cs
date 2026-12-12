@@ -328,9 +328,17 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
             return;
         }
 
-        // Reading the rest of the line can report later lexer errors, so reserve this error's position first.
+        // the matchers read a name as the IDENTIFIER a script spells, where the typed view gives a declared one its kind, so the error is described from the tokens as written
+        var tokens = parser is Unipi.MppgParser.Grammar.MppgParser mppgParser
+            ? mppgParser.WrittenTokenStream
+            : parser.TokenStream;
+        var offending = offendingSymbol is { TokenIndex: >= 0 } && offendingSymbol.TokenIndex < tokens.Size
+            ? tokens.Get(offendingSymbol.TokenIndex)
+            : offendingSymbol;
+
+        // Reading the rest of the line can report later lexer errors, so reserve this error’s position first.
         var reportedBefore = _errors.Count;
-        var lineTokens = VersionedKeywords.TokensOfLine(parser.TokenStream, offendingSymbol).ToList();
+        var lineTokens = VersionedKeywords.TokensOfLine(tokens, offending).ToList();
         var context = parser.Context;
         var rule = context is null
             ? ParsedRule.None
@@ -339,24 +347,24 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
         var error = new ParserError(
             Position: position,
             Tokens: new ErrorTokens(
-                offendingSymbol,
-                TokenAround(parser, offendingSymbol, -1),
-                TokenAround(parser, offendingSymbol, +1)),
+                offending,
+                TokenAround(tokens, offending, -1),
+                TokenAround(tokens, offending, +1)),
             Rule: rule,
             Expected: ExpectedTokensOf(parser),
             Exception: e?.GetType(),
-            DeclaredVariables: parser is Unipi.MppgParser.Grammar.MppgParser mppgParser
-                ? mppgParser.DiagnosticTypes
+            DeclaredVariables: parser is Unipi.MppgParser.Grammar.MppgParser declaring
+                ? declaring.DiagnosticTypes
                 : ParserError.NoVariables,
             ParserMessage: msg,
             // the keyword says what the mistake was, where the brackets only suggest where to look, so it comes first
             DefaultHint: VersionedKeywords.TryGetUsedAsNameHint(lineTokens),
-            ReadableMessage: QuotedFromSource(e, offendingSymbol, offendingSymbol?.InputStream),
+            ReadableMessage: QuotedFromSource(e, offending, offending?.InputStream),
             Recovery: parser.ErrorHandler is RecordingErrorStrategy strategy
                 ? strategy.Recovery
                 : ParserRecovery.None,
             LineTokens: lineTokens,
-            Version: (parser.TokenStream?.TokenSource as Unipi.MppgParser.Grammar.MppgLexer)?.SyntaxVersion is { } version
+            Version: (tokens.TokenSource as Unipi.MppgParser.Grammar.MppgLexer)?.SyntaxVersion is { } version
                 ? new SyntaxVersion(version.Major, version.Minor)
                 : null);
 
@@ -393,9 +401,9 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
     /// <summary>
     /// The token <paramref name="offset"/> places from <paramref name="token"/> in the stream, or null where there is none.
     /// </summary>
-    private static IToken? TokenAround(Parser parser, IToken? token, int offset)
+    private static IToken? TokenAround(ITokenStream tokens, IToken? token, int offset)
     {
-        if (token is null || parser.TokenStream is not { } tokens)
+        if (token is null)
             return null;
 
         var index = token.TokenIndex + offset;

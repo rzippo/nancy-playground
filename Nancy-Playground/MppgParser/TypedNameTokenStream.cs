@@ -11,6 +11,9 @@ public partial class MppgParser
     internal void SetTypedNameStream(ITokenStream input)
         => TokenStream = new NameView(input, _variableTypes, this);
 
+    // The tokens as the lexer wrote them: under the typed view, where there is one, a declared name has its kind instead.
+    internal ITokenStream WrittenTokenStream => Names?.Input ?? TokenStream;
+
     /// <inheritdoc/>
     public override IToken Consume()
     {
