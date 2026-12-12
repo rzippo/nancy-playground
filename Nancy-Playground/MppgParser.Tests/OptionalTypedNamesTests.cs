@@ -92,6 +92,7 @@ public class OptionalTypedNamesTests
     // Programs where a bracket, a sum operator, floor or ceil takes a typed kind, or keeps its own where an operand starts.
     public static TheoryData<string> TypedPunctuationPrograms() =>
     [
+        "f := uaf([(0,0)1+hDev(uaf([(0,0)1+hDev(zero,zero)(+inf,+inf)[),zero)(+inf,+inf)[)",
         "f := uaf([(hDev(zero,zero),0)]](0,0)(1+hDev(zero,zero),2)[[(1,2)]](1,2)(2)(+inf,+inf)[)",
         "f := ratency(1, 2)\nx := 3\ny := (f) + (x) - f",
         "f := ratency(1, 2)\nx := 3\ny := x * -(x + f) + -x",
@@ -136,7 +137,9 @@ public class OptionalTypedNamesTests
         { "-x", 0, Parser.MINUS },
         { "floor(f)", 0, Parser.FUNCTION_FLOOR },
         { "ceil(x)", 0, Parser.NUMBER_CEIL },
-        // a '(' after a name, a closing bracket or a '[' is not a grouping bracket
+        // A parenthesis after a first endpoint opens another endpoint or a grouped slope.
+        { "[(0,0)(1,2)]", 6, Parser.ENDPOINT_BRACKET },
+        { "[(0,0)(hDev(zero,zero)+2)(1,2)]", 6, Parser.NUMBER_BRACKET },
         { "f(x)", 1, Parser.LeftParenthesis },
         { "hShift(f, (x))", 1, Parser.LeftParenthesis },
         { "hShift(f, (x))", 4, Parser.NUMBER_BRACKET },
