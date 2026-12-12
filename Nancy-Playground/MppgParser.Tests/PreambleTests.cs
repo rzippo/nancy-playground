@@ -93,4 +93,29 @@ public class PreambleTests
         Assert.Equal(preamble, tree.preamble().GetText());
         Assert.Equal(lines, tree.statementLine().Length);
     }
+
+    /// <summary>Pairs unusable versions before assignments with the line that declares them.</summary>
+    public static IEnumerable<object?[]> InvalidVersions => DiagnosticParses.Cross(new TheoryData<string, int>
+    {
+        { "#!syntax version 1.x\nx := 1", 1 },
+        { "#!abc\n#!syntax version 9.9\nx := 1", 2 }
+    });
+
+    /// <summary>Checks that the directive keeps its diagnostic and the next assignment survives.</summary>
+    [Theory]
+    [MemberData(nameof(InvalidVersions))]
+    public void UnusableVersionPrecedesAssignment(string text, int line, DiagnosticParse diagnostics)
+    {
+        var program = Program.FromText(text, null, diagnostics: diagnostics);
+        var error = Assert.Single(program.Errors);
+        Assert.Equal(SyntaxErrorInfo.ErrorType.Directive, error.Type);
+        Assert.Equal(line, error.Line);
+        Assert.Collection(program.Statements, first =>
+        {
+            var statement = Assert.IsType<SyntaxErrorStatement>(first);
+            Assert.Same(error, statement.SyntaxError);
+            Assert.Equal(line, statement.Line);
+            Assert.Equal(text.Split('\n')[line - 1], statement.Text);
+        }, second => Assert.Equal("x", Assert.IsType<Assignment>(second).VariableName));
+    }
 }
