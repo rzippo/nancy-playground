@@ -70,28 +70,7 @@ public record class Assertion : Statement
     /// Evaluates both sides and reports whether the comparison holds.
     /// </summary>
     public override string Execute(State state)
-    {
-        LeftExpression.ParseTree(state);
-        var (lc, lr) = LeftExpression.Compute(state);
-
-        RightExpression.ParseTree(state);
-        var (rc, rr) = RightExpression.Compute(state);
-
-        bool? result = null;
-        if (lc is not null && rc is not null)
-            result = CompareCurves(lc, rc);
-        else if (lc is not null && rr is not null)
-            result = CompareCurves(lc, PureConstantCurve.Of(rr ?? 0));
-        else if (lr is not null && rc is not null)
-            result = CompareCurves(PureConstantCurve.Of(lr ?? 0), rc);
-        else if (lr is not null && rr is not null)
-            result = CompareRationals(lr ?? 0, rr ?? 0);
-
-        if (result is not null)
-            return (result ?? false) ? "true" : "false";
-        else
-            return "Invalid?";
-    }
+        => ExecuteToFormattable(state).OutputText;
 
     private bool CompareCurves(Curve left, Curve right)
     {
