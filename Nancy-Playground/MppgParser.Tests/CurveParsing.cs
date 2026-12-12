@@ -195,6 +195,27 @@ public class CurveParsing
             )
         ),
         (
+            // The value at zero differs from the right-hand limit of the affine tail.
+            "uaf([(0,0)]](0,3360)100(+Infinity,+Infinity)[)",
+            new SigmaRhoArrivalCurve(3360, 100)
+        ),
+        (
+            "uaf([(0,0)]](0,5)2(+inf,+inf)])",
+            new SigmaRhoArrivalCurve(5, 2)
+        ),
+        (
+            "uaf([(0,0)0(2,0)]](2,4)3(+inf,+inf)[)",
+            new Curve(
+                new Sequence([
+                    new Point(0, 0),
+                    new Segment(0, 2, 0, 0),
+                    new Point(2, 0),
+                    new Segment(2, 4, 4, 3)
+                ]),
+                3, 1, 3
+            )
+        ),
+        (
             "ratency(1, +inf)",
             Curve.PlusInfinite()
         ),
