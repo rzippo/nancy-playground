@@ -17,10 +17,12 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
     private readonly HashSet<string> _declaredVariables = [];
     private readonly SyntaxVersion _syntaxVersion;
     private readonly ExpressionSyntax? _evaluationSettings;
+    private readonly bool _clearOperands;
 
     public ToNancyExpressionsCodeTreeVisitor(SyntaxVersion syntaxVersion, CacheSettings? cacheSettings = null)
     {
         _syntaxVersion = syntaxVersion == default ? SyntaxVersion.Latest : syntaxVersion;
+        _clearOperands = cacheSettings?.ClearOperandsWhenComputed == true;
         _evaluationSettings = cacheSettings is null ? null : ParseExpression(CachePolicyCode.ExpressionSettings(cacheSettings));
     }
 
@@ -488,7 +490,7 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
         };
 
     public override GeneratedCode VisitAssertion(Unipi.MppgParser.Grammar.MppgParser.AssertionContext context) =>
-        NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: ComputeExpression);
+        NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: ComputeExpression, clearOperands: _clearOperands);
 
     public override GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context) =>
         NancyCodeTreeBuilder.VisitStringExpression(context, ComputeExpression);

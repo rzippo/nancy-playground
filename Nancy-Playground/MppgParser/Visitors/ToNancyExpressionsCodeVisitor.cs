@@ -15,10 +15,12 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
     private readonly HashSet<string> DeclaredVariables = [];
     private readonly SyntaxVersion _syntaxVersion;
     private readonly string _evaluationSettingsCode;
+    private readonly bool _clearOperands;
 
     public ToNancyExpressionsCodeVisitor(SyntaxVersion syntaxVersion = default, CacheSettings? cacheSettings = null)
     {
         _syntaxVersion = syntaxVersion == default ? SyntaxVersion.Latest : syntaxVersion;
+        _clearOperands = cacheSettings?.ClearOperandsWhenComputed == true;
         _evaluationSettingsCode = cacheSettings is null ? "" : CachePolicyCode.ExpressionSettings(cacheSettings);
     }
 
@@ -396,8 +398,11 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         if (tail.propertyName() is { } propertyNameContext)
         {
             var operandContext = context.expression();
-            var operandExpr = ComputeExpression(operandContext.Accept(this).Single());
-            var property = AssertProperties.Resolve(propertyNameContext.GetText(), operandContext.GetExpressionType());
+            var operandExpr = operandContext.Accept(this).Single();
+            var type = operandContext.GetExpressionType();
+            var property = AssertProperties.Resolve(propertyNameContext.GetText(), type);
+            if (!property.CanReadExpression(type, _clearOperands))
+                operandExpr = ComputeExpression(operandExpr);
             var access = $"({operandExpr}).{property.NancyMember}";
             if (tail.notKeyword() is not null)
                 access = $"(!{access})";

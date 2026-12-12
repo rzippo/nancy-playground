@@ -505,11 +505,12 @@ internal static class NancyCodeTreeBuilder
     public static GeneratedCode VisitAssertion(
         Unipi.MppgParser.Grammar.MppgParser.AssertionContext context,
         MppgBaseVisitor<GeneratedCode> visitor,
-        Func<ExpressionSyntax, ExpressionSyntax> materialize)
+        Func<ExpressionSyntax, ExpressionSyntax> materialize,
+        bool clearOperands = false)
     {
         var tail = context.assertionTail();
         if (tail.propertyName() is { } propertyNameContext)
-            return VisitPropertyAssertion(context, tail, propertyNameContext, visitor, materialize);
+            return VisitPropertyAssertion(context, tail, propertyNameContext, visitor, materialize, clearOperands);
 
         var leftContext = context.expression();
         var rightContext = tail.expression();
@@ -553,19 +554,24 @@ internal static class NancyCodeTreeBuilder
     }
 
     /// <summary>
-    /// The <c>is</c>/<c>is not</c> property form: the operand is materialized, then the property's
-    /// Nancy member is read off it directly, a plain property access rather than a method call.
+    /// Emits the property access and any negation for a property assertion.
+    /// Generated expression code reads an available curve getter directly when operand clearing is disabled.
+    /// Other expression operands are computed before the property is read.
     /// </summary>
     private static GeneratedCode VisitPropertyAssertion(
         Unipi.MppgParser.Grammar.MppgParser.AssertionContext context,
         Unipi.MppgParser.Grammar.MppgParser.AssertionTailContext tail,
         Unipi.MppgParser.Grammar.MppgParser.PropertyNameContext propertyNameContext,
         MppgBaseVisitor<GeneratedCode> visitor,
-        Func<ExpressionSyntax, ExpressionSyntax> materialize)
+        Func<ExpressionSyntax, ExpressionSyntax> materialize,
+        bool clearOperands)
     {
         var operandContext = context.expression();
-        var operandExpr = materialize(operandContext.Accept(visitor).SingleExpression());
-        var property = AssertProperties.Resolve(propertyNameContext.GetText(), operandContext.GetExpressionType());
+        var operandExpr = operandContext.Accept(visitor).SingleExpression();
+        var type = operandContext.GetExpressionType();
+        var property = AssertProperties.Resolve(propertyNameContext.GetText(), type);
+        if (!property.CanReadExpression(type, clearOperands))
+            operandExpr = materialize(operandExpr);
 
         ExpressionSyntax propertyAccess = Member(operandExpr, property.NancyMember);
         if (tail.notKeyword() is not null)
