@@ -55,6 +55,53 @@ public class SyntaxErrorMessagesTests
         Assert.Equal($"'{keyword}' is a keyword, so it cannot be a name", error.Message);
     }
 
+    /// <summary>Cases for <see cref="AKeywordUsedAsANameLaterInTheLineIsHinted"/>.</summary>
+    public static TheoryData<string, string> LaterKeywordCases => new()
+    {
+        { "x := 2\ny := -2 f lcm div 3", "lcm" },
+        { "x := 2\ny := 2 g + mod", "mod" },
+        { "x := 2\ny := 2 g + 10 mod 3 + floor", "floor" },
+        { "x := 2\ny := 2 g + 10 div 3 + floor", "floor" },
+    };
+
+    /// <summary>
+    /// The hint is read from the whole line of the error, however far the parser had read into it when it stopped.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(LaterKeywordCases))]
+    public void AKeywordUsedAsANameLaterInTheLineIsHinted(string programText, string keyword)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(
+            $"'{keyword}' is a keyword from version 1.3 on: to keep using it as a name, "
+                + "use '#!syntax version 1.2', or earlier, before any other statement.",
+            error.Hint);
+    }
+
+    /// <summary>
+    /// An error of the lexer later in the line, read in to describe the parser's error, comes after it.
+    /// </summary>
+    [Fact]
+    public void ParserErrorPrecedesTheLaterLexerError()
+    {
+        var errors = Program.FromText("x := 3\ny := -2 g + 1 . 5").Errors;
+        Assert.Equal("'g' is not a declared variable", errors[0].Message);
+        Assert.Contains(errors.Skip(1), e => e.Type == SyntaxErrorInfo.ErrorType.Lexer
+            && e.Line == errors[0].Line && e.Column > errors[0].Column);
+    }
+
+    /// <summary>Checks line extraction before the first lookahead.</summary>
+    [Fact]
+    public void FreshStreamReportsOnlyTheRequestedLine()
+    {
+        var lexer = new Unipi.MppgParser.Grammar.MppgLexer(Antlr4.Runtime.CharStreams.fromString("x\ny"));
+        var tokens = VersionedKeywords.TokensOfLine(new Antlr4.Runtime.CommonTokenStream(lexer),
+            new Antlr4.Runtime.CommonToken(0) { Line = 1 }).ToList();
+        Assert.Contains(tokens, token => token.Text == "x");
+        Assert.All(tokens, token => Assert.Equal(1, token.Line));
+    }
+
     /// <summary>
     /// The message says that it is a keyword, the hint says since when, so that the two do not repeat each other.
     /// </summary>
@@ -451,6 +498,7 @@ public class SyntaxErrorMessagesTests
     [InlineData("f := bucket(2, 5)\nassert(f)", "'assert' takes a comparison between two expressions, or a property check with 'is'")]
     [InlineData("f := bucket(2, 5)\nassert(f is)", "'assert' takes a comparison between two expressions, or a property check with 'is'")]
     [InlineData("x := 1\nplot(x)", "'x' is a number, and 'plot' takes functions")]
+    [InlineData("x := 3\ny := step(-3 x(1), 2)", "'x' is a number, and only a function can be sampled")]
     [InlineData("x := 1\ny := x(3)", "'x' is a number, and only a function can be sampled")]
     [InlineData("f := bucket(2, 5)\n)", "a statement cannot start with ')'")]
     [InlineData("f := bucket(2, 5)\nplot(f, out=)", "'out' needs a value")]
