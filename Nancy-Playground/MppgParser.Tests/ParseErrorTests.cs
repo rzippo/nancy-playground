@@ -23,7 +23,7 @@ public class ParseErrorTests
     public static IEnumerable<object?[]> RecoveryCasesForEachParse => DiagnosticParses.Cross(RecoveryCases);
 
     /// <summary>
-    /// A token the parser invents and one it drops are reported the same way, with no exception, so the recovery it recorded is the only thing that tells them apart.
+    /// ANTLR reports both a missing token and an extra token without an exception, so the matcher needs the proposed repair to tell them apart.
     /// </summary>
     [Theory]
     [MemberData(nameof(RecoveryCasesForEachParse))]

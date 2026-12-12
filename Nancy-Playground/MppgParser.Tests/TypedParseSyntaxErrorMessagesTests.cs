@@ -693,7 +693,7 @@ public class TypedParseSyntaxErrorMessagesTests
     {
         // the start set of an expression, which is what most of the grammar expects
         { "x := ]", "unexpected ']', an expression was expected instead" },
-        // the same, reached by a token the parser dropped rather than one it could not use
+        // the same message when ANTLR proposes deleting an extra token
         { "x := * 2", "unexpected '*', an expression was expected instead" },
         // and a set small enough to say
     };
