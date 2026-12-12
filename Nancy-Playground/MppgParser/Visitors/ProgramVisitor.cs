@@ -89,17 +89,36 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
      }
 
      /// <summary>
-     /// The directives of the preamble that were not applied, as the statements that report so.
+     /// The directives of the preamble that were not applied, as warning or error statements.
      /// </summary>
      /// <remarks>
      /// Only the directive the program opens with is applied, so a second one on the next line is as ineffective as one written after a statement, and is told so the same way.
-     /// A directive declaring a version this build cannot apply is left out, being reported as an error by <see cref="Program.FromText(string)"/>.
+     /// An unusable directive is kept as an error statement.
      /// </remarks>
      internal IEnumerable<Statement> DirectivesNotApplied(Unipi.MppgParser.Grammar.MppgParser.PreambleContext preamble)
      {
+          var errorsByLine = _syntaxErrors
+               .Where(error => error.Type == SyntaxErrorInfo.ErrorType.Directive)
+               .ToLookup(error => error.Line);
           foreach (var preambleStatement in preamble.preambleStatement())
           {
-               if (preambleStatement.versionDirective() is not { } directive || IsTheOneApplied(directive))
+               if (preambleStatement.versionDirective() is not { } directive)
+                    continue;
+
+               var error = errorsByLine[directive.Start.Line].FirstOrDefault();
+               if (error is not null)
+               {
+                    // Without a closing newline, the empty statement at EOF already carries this error.
+                    if (directive.Stop == preamble.Stop)
+                         continue;
+
+                    yield return new SyntaxErrorStatement
+                    {
+                         Text = directive.GetJoinedText(), Line = directive.Start.Line, SyntaxError = error
+                    };
+                    continue;
+               }
+               if (IsTheOneApplied(directive))
                     continue;
 
                var text = directive.GetJoinedText();

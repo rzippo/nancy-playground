@@ -675,6 +675,10 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
         return FindMatchingRightParenthesis(lookaheadIndex + 1);
     }
 
+    private bool IsDirectiveStart(int k) => TokenStream.LA(k) is VERSION_DIRECTIVE_START or DIRECTIVE_START;
+
+    private bool IsPreambleContinuation() => TokenStream.LA(1) == NEW_LINE && IsDirectiveStart(2);
+
     private void DeclareVariable(string name, ExpressionContext expression)
     {
         var type = TryGetExpressionType(expression);
@@ -763,14 +767,23 @@ GT_LINE_COMMENT: '>' {IsAtStartOfLine()}? ~[\r\n]*;
 // Parser rules
 
 // Entry point for parsing a self-contained script
-program : preamble? statementLine (NEW_LINE statementLine)* NEW_LINE? EOF;
+program
+    : ({IsDirectiveStart(1)}? preamble | {!IsDirectiveStart(1)}?)
+      statementLine (NEW_LINE statementLine)* NEW_LINE? EOF
+    ;
 
 // Entry points for parsing one line, or one expression, in isolation.
 // Needed to anchor those parses at EOF, so that input left over is reported rather than silently dropped.
 statementEntry : statementLine EOF;
 expressionEntry : expression EOF;
 
-preamble : preambleStatement (NEW_LINE preambleStatement)* NEW_LINE?;
+// The preamble takes every consecutive directive and its final newline, if present.
+preamble
+    : preambleStatement
+      ({IsPreambleContinuation()}? NEW_LINE preambleStatement)*
+      {!IsPreambleContinuation()}?
+      ({TokenStream.LA(1) == NEW_LINE}? NEW_LINE | {TokenStream.LA(1) != NEW_LINE}?)
+    ;
 preambleStatement : versionDirective | directive;
 versionDirective : VERSION_DIRECTIVE_START;
 directive : DIRECTIVE_START;

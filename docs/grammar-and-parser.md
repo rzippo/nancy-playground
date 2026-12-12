@@ -13,11 +13,24 @@ The sections below, such as §15.7, point into that book, and the sources cite i
 ## A script is statements, one to a line
 
 ```antlr
-program       : preamble? statementLine (NEW_LINE statementLine)* NEW_LINE? EOF;
+program
+    : ({IsDirectiveStart(1)}? preamble | {!IsDirectiveStart(1)}?)
+      statementLine (NEW_LINE statementLine)* NEW_LINE? EOF
+    ;
+
+preamble
+    : preambleStatement
+      ({IsPreambleContinuation()}? NEW_LINE preambleStatement)*
+      {!IsPreambleContinuation()}?
+      ({TokenStream.LA(1) == NEW_LINE}? NEW_LINE | {TokenStream.LA(1) != NEW_LINE}?)
+    ;
+
 statementLine : statement inlineComment?;
 ```
 
-A script may open with a preamble, which is where the directives go, like the version directive `#!syntax version 1.2`.
+The preamble takes the initial run of directives separated by a single `NEW_LINE` token.
+Adjacent line breaks form one token, while a line containing spaces between two line breaks separates the directives.
+Only an opening version directive can select the syntax version.
 The rest is statement lines, one to a line, each a statement with an optional comment after it.
 
 A statement is one of a short list.
