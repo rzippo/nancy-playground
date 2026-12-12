@@ -122,7 +122,7 @@ internal readonly record struct MppgParse(
         catch (Exception ex) when (ex is not SyntaxErrorException)
         {
             throw Errors.Count > 0
-                ? new SyntaxErrorException(Errors[0].Message, ex) { Error = Errors[0] }
+                ? new SyntaxErrorException(Errors[0].Message) { Error = Errors[0] }
                 : ex.WithVersionedKeywordHint(Tokens);
         }
     }

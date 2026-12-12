@@ -12,7 +12,7 @@ internal sealed class IncompleteExpressionMatcher : IErrorMatcher<ParserError>
 
     /// <inheritdoc/>
     public bool Recognises(ParserError error)
-        => error.Exception is NoViableAltException
+        => typeof(NoViableAltException).IsAssignableFrom(error.Exception)
             && TokenFacts.EndsTheLine(error.Tokens.Offending)
             && error.Rule.IsInside("expression");
 

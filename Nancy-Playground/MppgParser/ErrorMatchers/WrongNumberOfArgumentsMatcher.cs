@@ -26,7 +26,7 @@ internal sealed class WrongNumberOfArgumentsMatcher : IErrorMatcher<ParserError>
     /// </summary>
     private static string? Complaint(ParserError error)
     {
-        if (error.Exception is not InputMismatchException
+        if (!typeof(InputMismatchException).IsAssignableFrom(error.Exception)
             || error.Expected.Count != 1
             || error.Tokens.Offending is not { } token
             || !TokenFacts.IsKeywordSpelledLikeAName(error.Rule.StartToken))

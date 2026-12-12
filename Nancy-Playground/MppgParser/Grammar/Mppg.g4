@@ -180,12 +180,18 @@ grammar Mppg;
     };
     public IReadOnlyDictionary<string, VariableType> VariableTypes => _variableTypes;
 
+    private System.Collections.Immutable.ImmutableDictionary<string, VariableType> _diagnosticTypes;
+    internal IReadOnlyDictionary<string, VariableType> DiagnosticTypes =>
+        _diagnosticTypes ??= System.Collections.Immutable.ImmutableDictionary.CreateRange(_variableTypes);
+
     public void SetVariableType(string name, VariableType type)
     {
         if (string.IsNullOrWhiteSpace(name))
             return;
 
         _variableTypes[name] = type;
+        if (_diagnosticTypes != null)
+            _diagnosticTypes = _diagnosticTypes.SetItem(name, type);
     }
 
     public void SetVariableTypes(IEnumerable<KeyValuePair<string, VariableType>> variableTypes)

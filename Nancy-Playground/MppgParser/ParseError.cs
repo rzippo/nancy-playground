@@ -225,9 +225,7 @@ internal sealed record LexerError(SourcePosition Position, string? Character, st
 /// <param name="Tokens">The token, and the two beside it.</param>
 /// <param name="Rule">The rule being parsed when it was met.</param>
 /// <param name="Expected">What would have fitted instead.</param>
-/// <param name="Exception">
-/// The exception the error came with, or null when it comes from the recovery of the parser, which is how a missing or an extraneous token is reported.
-/// </param>
+/// <param name="Exception">The exception type, or null for a recovery reported without an exception.</param>
 /// <param name="DeclaredVariables">The variables declared up to the error, which a name has to be among to be one.</param>
 /// <param name="ParserMessage">What ANTLR said about it.</param>
 /// <param name="Recovery">What the parser did to carry on, which is what tells a token it invented from one it dropped.</param>
@@ -243,7 +241,7 @@ internal sealed record ParserError(
     ErrorTokens Tokens,
     ParsedRule Rule,
     ExpectedTokens Expected,
-    RecognitionException? Exception,
+    Type? Exception,
     IReadOnlyDictionary<string, Unipi.MppgParser.Grammar.MppgParser.VariableType> DeclaredVariables,
     string ParserMessage,
     string? DefaultHint = null,

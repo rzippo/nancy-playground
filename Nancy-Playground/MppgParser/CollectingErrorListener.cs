@@ -116,7 +116,13 @@ public sealed record SyntaxErrorInfo(
             ShowPreviousLine: rewritten?.ShowPreviousLine ?? true
         )
         {
-            Source = error
+            Source = error is ParserError parserError ? parserError with
+            {
+                Tokens = new ErrorTokens(DetachedToken.Copy(parserError.Tokens.Offending),
+                    DetachedToken.Copy(parserError.Tokens.Previous), DetachedToken.Copy(parserError.Tokens.Next)),
+                Rule = parserError.Rule with { StartToken = DetachedToken.Copy(parserError.Rule.StartToken) },
+                LineTokens = parserError.LineTokens?.Select(token => DetachedToken.Copy(token)!).ToArray()
+            } : error
         };
     }
 
@@ -298,7 +304,7 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
                 new ErrorTokens(offendingSymbol, null, null),
                 ParsedRule.None,
                 ExpectedTokens.None,
-                e,
+                e?.GetType(),
                 ParserError.NoVariables,
                 msg);
 
@@ -320,9 +326,9 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
                 TokenAround(parser, offendingSymbol, +1)),
             Rule: rule,
             Expected: new ExpectedTokens(GetExpectedTokenNames(parser) ?? [], parser.GetExpectedTokens().ToArray()),
-            Exception: e,
+            Exception: e?.GetType(),
             DeclaredVariables: parser is Unipi.MppgParser.Grammar.MppgParser mppgParser
-                ? mppgParser.VariableTypes
+                ? mppgParser.DiagnosticTypes
                 : ParserError.NoVariables,
             ParserMessage: msg,
             // the keyword says what the mistake was, where the brackets only suggest where to look, so it comes first
