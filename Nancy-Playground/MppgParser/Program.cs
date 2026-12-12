@@ -240,7 +240,7 @@ public record class Program
         if (Text.IsNullOrWhiteSpace())
             throw new InvalidOperationException("Program text not available!");
 
-        return ToNancyCode(Text, useNancyExpressions, useCodeTrees);
+        return ToNancyCode(Text, useNancyExpressions, useCodeTrees, syntaxVersion: SyntaxVersion, force: true);
     }
 
     /// <summary>
@@ -254,7 +254,7 @@ public record class Program
         if (Text.IsNullOrWhiteSpace())
             throw new InvalidOperationException("Program text not available!");
 
-        return ToNancyCodeTree(Text, useNancyExpressions);
+        return ToNancyCodeTree(Text, useNancyExpressions, syntaxVersion: SyntaxVersion, force: true);
     }
 
     /// <summary>
