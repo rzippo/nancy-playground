@@ -194,7 +194,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
         _variableTypes[name] = type;
         if (_diagnosticTypes != null)
             _diagnosticTypes = _diagnosticTypes.SetItem(name, type);
-        // Matching parentheses are independent of declarations.
+        // Matching parentheses and runs of signs are independent of declarations.
         _functionBrackets = new();
         _functionFreeBrackets = new();
         _functionFreeToLineEnd = new();
@@ -217,6 +217,8 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
     private HashSet<int> _functionFreeToLineEnd = new();
     // Answers of the expression-segment scan, by the index it starts at.
     private Dictionary<int, bool> _segments = new();
+    // Where the run of signs at each index ends: this depends on the tokens alone.
+    private readonly Dictionary<int, int> _signRunEnd = new();
 
     private int AbsoluteIndex(int lookaheadIndex) => TokenStream.Index + lookaheadIndex - 1;
     private int LookaheadIndex(int absoluteIndex) => absoluteIndex - TokenStream.Index + 1;
@@ -230,6 +232,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
         _functionFreeBrackets.Clear();
         _functionFreeToLineEnd.Clear();
         _segments.Clear();
+        _signRunEnd.Clear();
     }
 
     // The scans the typed view asks for, each at the absolute index of the token it types.
@@ -326,7 +329,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
             return ExpressionSegmentContainsFunction(lookaheadIndex + 1);
 
         if (text == "+" || text == "-")
-            return IsFunctionOperandStart(lookaheadIndex + 1);
+            return IsFunctionOperandStart(AfterSigns(lookaheadIndex));
 
         if (IsName(token.Type) && IsFunctionVariableReferenceAt(lookaheadIndex))
             return true;
@@ -397,11 +400,7 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
     // Index just past a number operand behind any number of signs, matching numberUnaryExpression.
     private int TryGetNumberUnaryExpressionEnd(int lookaheadIndex)
     {
-        var index = lookaheadIndex;
-        while (TokenStream.LT(index).Text is "+" or "-")
-            index++;
-
-        return TryGetNumberEnclosedExpressionEnd(index);
+        return TryGetNumberEnclosedExpressionEnd(AfterSigns(lookaheadIndex));
     }
 
     private bool IsNumberProductOperator(IToken token) =>
@@ -518,7 +517,8 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
         // the brackets this scan is inside, each with whether a delimiter at its own level was met, which would end its own scan
         var open = new Stack<(int Index, bool Delimited)>();
 
-        for (var index = startIndex;; index++)
+        // the signs the operand starts with are part of it, and the scan goes on after them
+        for (var index = AfterSigns(startIndex);; index++)
         {
             var token = TokenStream.LT(index);
             var text = token.Text;
@@ -554,13 +554,9 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
                 return false;
             }
 
-            if (open.Count == 0 && isDelimiter(token))
-            {
-                if (text != "+" && text != "-")
-                    return false;
-                if (index != startIndex && !IsOperandStartAfter(TokenStream.LT(index - 1)))
-                    return false;
-            }
+            if (open.Count == 0 && isDelimiter(token)
+                && !(text is "+" or "-" && IsOperandStartAfter(TokenStream.LT(index - 1))))
+                return false;
 
             if (open.Count > 0 && text != ")" && IsExpressionDelimiter(token) && !open.Peek().Delimited)
                 open.Push((open.Pop().Index, true));
@@ -597,6 +593,28 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE, NUMBER_BRACKET, FUNCTION_BRACKET, N
                 _functionFreeBrackets.Add(left);
             }
         }
+    }
+
+    // The lookahead index of the first token after the run of signs at startIndex, or startIndex where there is none.
+    private int AfterSigns(int startIndex)
+    {
+        var first = AbsoluteIndex(startIndex);
+        var end = first;
+        while (true)
+        {
+            if (_signRunEnd.TryGetValue(end, out var known))
+            {
+                end = known;
+                break;
+            }
+            var text = TokenStream.LT(LookaheadIndex(end)).Text;
+            if (text != "+" && text != "-")
+                break;
+            end++;
+        }
+        for (var index = first; index < end && !_signRunEnd.ContainsKey(index); index++)
+            _signRunEnd[index] = end;
+        return LookaheadIndex(end);
     }
 
     // Whether an operand starts after the given token, rather than ends: after an operator, an opening bracket, a comma or a comparison.
