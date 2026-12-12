@@ -20,6 +20,10 @@ public class MppgReformatVisitorTests
     public static IEnumerable<object[]> ExpressionCommandCases =>
         new (string Input, string Expected)[]
         {
+            ("vDev(f, g) / f + g", "(vDev(f, g) / f) + g"),
+            ("vDev(f, g) / f * x", "(vDev(f, g) / f) * x"),
+            ("g + hDev(f, g) comp x", "g + (hDev(f, g) comp x)"),
+            ("g + hDev(f, g) comp x * y", "g + ((hDev(f, g) comp x) * y)"),
             ("x + y", "x + y"),
             ("x * y", "x * y"),
             ("x * y + z", "(x * y) + z"),

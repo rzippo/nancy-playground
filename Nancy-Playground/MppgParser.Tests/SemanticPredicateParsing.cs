@@ -126,6 +126,18 @@ public class SemanticPredicateParsing
             "x + y * f + 2 * g",
             "f(x) + y * f + g",
             "x + y comp f + g",
+            // a deviation is a number, and a curve operand after it makes a curve expression: hDev(f, g) + f
+            "hDev(f, g) + f",
+            "hDev(f, g) - f",
+            "vDev(f, g) * f",
+            "vDev(f, g) / f",
+            "zDev(f, g) /\\ f",
+            "hDev(f, g) comp f",
+            "-hDev(f, g) + f",
+            "hDev(f, g) + 1 + f",
+            "hDev(f, g) * x * f",
+            "x * hDev(f, g) * f",
+            "x + vDev(f, g) * f",
         }.ToXUnitTestCases();
 
     [Theory]
@@ -261,6 +273,8 @@ public class SemanticPredicateParsing
             ("f / x * g", typeof(GrammarMppgParser.FunctionScalarDivSuffixContext)),
             ("f + g", typeof(GrammarMppgParser.FunctionSumSubMinMaxSuffixContext)),
             ("f + x", typeof(GrammarMppgParser.FunctionShiftMinMaxSuffixContext)),
+            ("hDev(f, g) + f", typeof(GrammarMppgParser.FunctionShiftMinMaxRevContext)),
+            ("vDev(f, g) * f", typeof(GrammarMppgParser.FunctionScalarMulRevContext)),
             ("x + f", typeof(GrammarMppgParser.FunctionShiftMinMaxRevContext)),
             ("(x) + f", typeof(GrammarMppgParser.FunctionShiftMinMaxRevContext)),
             ("f + (x)", typeof(GrammarMppgParser.FunctionShiftMinMaxSuffixContext)),
@@ -367,6 +381,18 @@ public class SemanticPredicateParsing
         var functionContext = context.functionExpression();
         Assert.NotNull(functionContext);
         Assert.NotNull(FindDescendant(functionContext, expectedType));
+    }
+
+    /// <summary>Checks that the complete horizontal deviation supplies the scalar shift.</summary>
+    [Fact]
+    public void TheDeviationIsTheShiftOperand()
+    {
+        var (context, remaining, errors) = ParseExpression("hDev(f, g) + f");
+        Assert.Empty(errors);
+        Assert.Equal(TokenConstants.EOF, remaining);
+        var shift = Assert.IsType<GrammarMppgParser.FunctionShiftMinMaxRevContext>(
+            FindDescendant(context.functionExpression(), typeof(GrammarMppgParser.FunctionShiftMinMaxRevContext)));
+        Assert.Equal("hDev(f,g)", shift.numberExpression().GetText());
     }
 
     [Fact]
