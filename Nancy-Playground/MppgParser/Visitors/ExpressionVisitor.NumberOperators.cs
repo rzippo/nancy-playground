@@ -1,5 +1,5 @@
 using Unipi.Nancy.Expressions;
-using Unipi.Nancy.Expressions.Internals;
+using Unipi.Nancy.Expressions.Nodes;
 
 namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 

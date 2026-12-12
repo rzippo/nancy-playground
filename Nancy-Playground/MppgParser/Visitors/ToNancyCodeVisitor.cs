@@ -2,7 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Unipi.MppgParser.Grammar;
 using Unipi.Nancy.Expressions;
-using Unipi.Nancy.Expressions.Internals;
+using Unipi.Nancy.Expressions.Nodes;
 using Unipi.Nancy.MinPlusAlgebra;
 using Unipi.Nancy.Playground.MppgParser.Statements;
 using Unipi.Nancy.Playground.MppgParser.Utility;
