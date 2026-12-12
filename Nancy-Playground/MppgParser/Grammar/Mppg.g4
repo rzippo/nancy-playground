@@ -261,13 +261,6 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             && TokenStream.LT(lookaheadIndex + 1).Text != "(";
     }
 
-    private bool IsSignedNumberLiteralStart(int lookaheadIndex)
-    {
-        var text = TokenStream.LT(lookaheadIndex).Text;
-        return (text == "+" || text == "-")
-            && TokenStream.LT(lookaheadIndex + 1).Type == NUMBER_ABS_LITERAL;
-    }
-
     private bool IsFunctionOperandStart(int lookaheadIndex)
     {
         var token = TokenStream.LT(lookaheadIndex);
@@ -313,28 +306,13 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
         return IsCallOf(lookaheadIndex, TypePreservingFunctionStarters) ? lookaheadIndex + 2 : -1;
     }
 
-    private bool IsFunctionProductExpressionStart(int lookaheadIndex) =>
-        IsFunctionOperandStart(lookaheadIndex)
-        || IsNumberFunctionOperationStart(lookaheadIndex, "*")
-        || IsNumberFunctionOperationStart(lookaheadIndex, "/")
-        || IsNumberFunctionOperationStart(lookaheadIndex, "comp")
-        || IsNumberScalarCompositionStart(lookaheadIndex);
-
-    private bool IsNumberFunctionOperationStart(int lookaheadIndex, string operation)
+    private bool IsScalarFirstProductStart(int index)
     {
-        var numberEnd = TryGetNumberProductExpressionEnd(lookaheadIndex);
-        return numberEnd > 0
-            && TokenStream.LT(numberEnd).Text == operation
-            && IsFunctionOperandStart(numberEnd + 1);
-    }
-
-    // A scalar over comp reads as the constant curve it names, so the composition between two of them is a curve.
-    private bool IsNumberScalarCompositionStart(int lookaheadIndex)
-    {
-        var numberEnd = TryGetNumberProductExpressionEnd(lookaheadIndex);
-        return numberEnd > 0
-            && TokenStream.LT(numberEnd).Text == "comp"
-            && !IsFunctionOperandStart(numberEnd + 1);
+        var end = TryGetNumberProductExpressionEnd(index);
+        if (end <= 0)
+            return false;
+        var op = TokenStream.LT(end).Text;
+        return op == "comp" || (op is "*" or "/") && IsFunctionOperandStart(end + 1);
     }
 
     private bool IsNumberProductExpressionStart(int lookaheadIndex) =>
@@ -376,55 +354,20 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
         || (!IsName(token.Type) && token.Text == "div")
         || (!IsName(token.Type) && token.Text == "mod");
 
-    private bool IsNumberEnclosedExpressionStart(int lookaheadIndex)
-    {
-        var token = TokenStream.LT(lookaheadIndex);
-        var text = token.Text;
-
-        if (token.Type == NUMBER_ABS_LITERAL)
-            return true;
-
-        if (IsSignedNumberLiteralStart(lookaheadIndex))
-            return true;
-
-        if (text == "(")
-            return !ExpressionSegmentContainsFunction(lookaheadIndex + 1);
-
-        var typePreservingArgument = TryGetTypePreservingCallArgumentStart(lookaheadIndex);
-        if (typePreservingArgument > 0)
-            return !ExpressionSegmentContainsFunction(typePreservingArgument);
-
-        if (IsCallOf(lookaheadIndex, ScalarFunctionStarters))
-            return true;
-
-        if (!IsName(token.Type))
-            return false;
-
-        return IsNumberVariable(text)
-            || IsFunctionVariable(text) && TokenStream.LT(lookaheadIndex + 1).Text == "("
-            || NumberReturningFunctionStarters.Contains(text);
-    }
-
     private int TryGetNumberEnclosedExpressionEnd(int lookaheadIndex)
     {
-        if (!IsNumberEnclosedExpressionStart(lookaheadIndex))
-            return -1;
-
         var token = TokenStream.LT(lookaheadIndex);
         var text = token.Text;
 
         if (token.Type == NUMBER_ABS_LITERAL)
             return lookaheadIndex + 1;
 
-        if (IsSignedNumberLiteralStart(lookaheadIndex))
-            return lookaheadIndex + 2;
-
         if (text == "(")
-            return FindMatchingRightParenthesis(lookaheadIndex);
+            return ExpressionSegmentContainsFunction(lookaheadIndex + 1) ? -1 : FindMatchingRightParenthesis(lookaheadIndex);
 
         var typePreservingArgument = TryGetTypePreservingCallArgumentStart(lookaheadIndex);
         if (typePreservingArgument > 0)
-            return FindMatchingRightParenthesis(typePreservingArgument - 1);
+            return ExpressionSegmentContainsFunction(typePreservingArgument) ? -1 : FindMatchingRightParenthesis(typePreservingArgument - 1);
 
         if (IsCallOf(lookaheadIndex, ScalarFunctionStarters))
             return FindMatchingRightParenthesis(lookaheadIndex + 1);
@@ -718,8 +661,13 @@ functionSumExpression
 // A predicate steers a choice only where prediction meets it first, i.e. at the left edge: [Parr13] §15.7.
 // The scalar side takes the sum tier, so a chain of scalars can stand in front of a curve: 1 + 2 + f.
 functionSumStart
-    : {IsFunctionProductExpressionStart(1)}? functionProductExpression #functionSumFunctionStart
-    | {IsNumberProductExpressionStart(1)}? numberExpression op=(PLUS|MINUS|WEDGE|VEE) functionProductExpression #functionShiftMinMaxRev
+    : {IsFunctionOperandStart(1)}? functionUnaryExpression functionProductSuffix* #functionSumFunctionStart
+    | {IsNumberProductExpressionStart(1)}? numberExpression functionSumScalarTail #functionSumScalarStart
+    ;
+
+functionSumScalarTail
+    : op=(PLUS|MINUS|WEDGE|VEE) functionProductExpression #functionShiftMinMaxRev
+    | functionScalarFirstTail functionProductSuffix* #functionScalarFirstChain
     ;
 
 functionSumSuffix
@@ -737,10 +685,14 @@ functionProductExpression
 // The scalar side ends at the first operator whose right side is not a number: in x * y * f it is x * y.
 functionProductStart
     : {IsFunctionOperandStart(1)}? functionUnaryExpression #functionProductFunctionStart
-    | {IsNumberFunctionOperationStart(1, "*")}? numberProductExpression '*' functionUnaryExpression #functionScalarMulRev
-    | {IsNumberFunctionOperationStart(1, "/")}? numberProductExpression '/' functionUnaryExpression #functionScalarDeconvolutionRev
-    | {IsNumberFunctionOperationStart(1, "comp")}? numberProductExpression 'comp' functionUnaryExpression #functionScalarCompositionRev
-    | {IsNumberScalarCompositionStart(1)}? numberProductExpression 'comp' numberUnaryExpression #functionScalarScalarComposition
+    | {IsScalarFirstProductStart(1)}? numberProductExpression functionScalarFirstTail #functionScalarFirst
+    ;
+
+functionScalarFirstTail
+    : {IsFunctionOperandStart(2)}? '*' functionUnaryExpression #functionScalarMulRev
+    | {IsFunctionOperandStart(2)}? '/' functionUnaryExpression #functionScalarDeconvolutionRev
+    | {IsFunctionOperandStart(2)}? 'comp' functionUnaryExpression #functionScalarCompositionRev
+    | 'comp' numberUnaryExpression #functionScalarScalarComposition
     ;
 
 // The scalar on the right of a product operator binds at the unary tier, one operand at a time, so that a chain keeps folding left to right.

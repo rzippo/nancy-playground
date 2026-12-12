@@ -57,12 +57,14 @@ Both sets have the same four tiers, from the operators that bind loosest to thos
 | Tier | Functions | Numbers | Operators |
 | ---- | ---- | ---- | ---- |
 | sum | `functionSumExpression` | `numberExpression` | `+` `-` `/\` `\/` |
-| product | `functionProductExpression` | `numberProductExpression` | `*` `/` `*_` `*^` `/_` `/^` `comp` for functions, `*` `/` `div` `mod` for numbers |
+| product | `functionSumStart`, `functionSumScalarTail`, `functionProductExpression` | `numberProductExpression` | `*` `/` `*_` `*^` `/_` `/^` `comp` for functions, `*` `/` `div` `mod` for numbers |
 | unary | `functionUnaryExpression` | `numberUnaryExpression` | a leading `+` or `-` |
 | enclosed | `functionEnclosedExpression` | `numberEnclosedExpression` | brackets, named operations, constructors, variables, literals |
 
-Each tier is written in terms of the one below it, and that is what gives the operators their precedence.
-`x + y * z` groups as `x + (y * z)`, because the sum rule can reach a product only through the product rule.
+Products bind more tightly than sums, so `x + y * z` groups as `x + (y * z)`.
+At the start of a curve sum, `functionSumStart` reads the product suffixes in `f * g + h`.
+When a scalar starts the product, `functionSumScalarTail` reads the suffixes after the first operation, as in `2 * f * g + h`.
+A curve product following a sum operator, as in `h + f * g`, goes through `functionProductExpression`.
 The precedence and grouping the language promises are stated in [MPPG Syntax](/docs/syntax.md), and the tiers are how the grammar keeps that promise.
 
 The enclosed tier is the bottom of both sets, and an operation spelled as a name with brackets belongs there, as `star(f)` and `pow(x, 2)` do.

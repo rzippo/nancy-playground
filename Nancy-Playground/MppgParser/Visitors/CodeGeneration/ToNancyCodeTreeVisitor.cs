@@ -433,10 +433,40 @@ internal sealed class ToNancyCodeTreeVisitor : MppgBaseVisitor<GeneratedCode>
         return GeneratedCode.Expression(ApplyNumberFunctionSum(first, context.op.Type, second));
     }
 
-    public override GeneratedCode VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context)
+    public override GeneratedCode VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context) =>
+        ProductChain(context.functionProductStart(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A scalar-first product chain that starts a curve sum; its scalar is a child of the sum start.
+    /// </summary>
+    public override GeneratedCode VisitFunctionScalarFirstChain(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstChainContext context) =>
+        ProductChain(context.functionScalarFirstTail(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a curve: the product chain the curve starts.
+    /// </summary>
+    public override GeneratedCode VisitFunctionSumFunctionStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext context) =>
+        ProductChain(context.functionUnaryExpression(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a scalar: the tail after the scalar holds the operation.
+    /// </summary>
+    public override GeneratedCode VisitFunctionSumScalarStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumScalarStartContext context) =>
+        context.functionSumScalarTail().Accept(this);
+
+    /// <summary>
+    /// A scalar-first product: the tail after the scalar holds the operation.
+    /// </summary>
+    public override GeneratedCode VisitFunctionScalarFirst(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstContext context) =>
+        context.functionScalarFirstTail().Accept(this);
+
+    /// <summary>
+    /// A product chain given its first operand and its suffixes, folded left to right.
+    /// </summary>
+    private GeneratedCode ProductChain(Antlr4.Runtime.Tree.IParseTree start, Unipi.MppgParser.Grammar.MppgParser.FunctionProductSuffixContext[] suffixes)
     {
-        var result = context.functionProductStart().Accept(this).SingleExpression();
-        foreach (var suffix in context.functionProductSuffix())
+        var result = start.Accept(this).SingleExpression();
+        foreach (var suffix in suffixes)
         {
             result = suffix switch
             {

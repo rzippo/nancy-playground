@@ -30,11 +30,15 @@ public static class ScalarDivisionGrouping
 
     private static void Collect(IParseTree tree, List<string> warnings)
     {
-        if (tree is Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext chain
-            && IsAmbiguous(chain))
+        var chain = tree switch
         {
-            warnings.Add(WarningFor(chain));
-        }
+            Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext c => (Text: (Antlr4.Runtime.ParserRuleContext)c, Suffixes: c.functionProductSuffix()),
+            Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext c => (Text: c, Suffixes: c.functionProductSuffix()),
+            Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstChainContext c => (Text: (Antlr4.Runtime.ParserRuleContext)c.Parent, Suffixes: c.functionProductSuffix()),
+            _ => default
+        };
+        if (chain.Suffixes is { } suffixes && IsAmbiguous(suffixes))
+            warnings.Add(WarningFor(chain.Text, suffixes));
 
         for (var i = 0; i < tree.ChildCount; i++)
             Collect(tree.GetChild(i), warnings);
@@ -46,9 +50,8 @@ public static class ScalarDivisionGrouping
     /// Another scalar factor follows it: with a non-scalar operator next, such as a convolution, there is no scalar chain to absorb in the first place.
     /// The divisor starts with a number: that is the token RTaW keys on, and where it starts with a variable or a sampled value it folds left exactly as we do, so there is nothing to warn about.
     /// </summary>
-    private static bool IsAmbiguous(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext chain)
+    private static bool IsAmbiguous(Unipi.MppgParser.Grammar.MppgParser.FunctionProductSuffixContext[] suffixes)
     {
-        var suffixes = chain.functionProductSuffix();
         return suffixes.Length >= 2
             && suffixes[0] is Unipi.MppgParser.Grammar.MppgParser.FunctionScalarDivSuffixContext divisor
             && IsScalarFactor(suffixes[1])
@@ -90,10 +93,10 @@ public static class ScalarDivisionGrouping
                 yield return type;
     }
 
-    private static string WarningFor(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext chain)
+    private static string WarningFor(Antlr4.Runtime.ParserRuleContext chain, Unipi.MppgParser.Grammar.MppgParser.FunctionProductSuffixContext[] suffixes)
     {
         var text = chain.GetJoinedText();
-        var divisor = chain.functionProductSuffix()[0].GetJoinedText().TrimStart('/', ' ');
+        var divisor = suffixes[0].GetJoinedText().TrimStart('/', ' ');
 
         return $"WARNING: in \"{text}\", scalar factors fold left to right, so the divisor is {divisor} alone "
             + "and the rest applies to the result. RTaW reads a divisor that starts with a number as one "

@@ -167,8 +167,8 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
         var start = context.functionSumStart();
         var (result, compound) = start switch
         {
-            Unipi.MppgParser.Grammar.MppgParser.FunctionShiftMinMaxRevContext => (Render(start), true),
-            Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext s => (Render(start), IsCompoundFunctionProduct(s.functionProductExpression())),
+            Unipi.MppgParser.Grammar.MppgParser.FunctionSumScalarStartContext => (Render(start), true),
+            Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext s => (Render(start), s.functionProductSuffix().Length > 0),
             _ => throw new InvalidOperationException($"Unexpected function sum start: {start.GetType().Name}")
         };
 
@@ -198,16 +198,45 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
     /// <summary>
     /// Writes a chain of product-level operations, with the grouping made explicit.
     /// </summary>
-    public override string? VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context)
+    public override string? VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context) =>
+        ProductChain(context.functionProductStart(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A scalar-first product chain that starts a curve sum; its scalar is a child of the sum start.
+    /// </summary>
+    public override string? VisitFunctionScalarFirstChain(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstChainContext context) =>
+        ProductChain(context.functionScalarFirstTail(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a curve: the product chain the curve starts.
+    /// </summary>
+    public override string? VisitFunctionSumFunctionStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext context) =>
+        ProductChain(context.functionUnaryExpression(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a scalar: the tail after the scalar holds the operation.
+    /// </summary>
+    public override string? VisitFunctionSumScalarStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumScalarStartContext context) =>
+        context.functionSumScalarTail().Accept(this);
+
+    /// <summary>
+    /// A scalar-first product: the tail after the scalar holds the operation.
+    /// </summary>
+    public override string? VisitFunctionScalarFirst(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstContext context) =>
+        context.functionScalarFirstTail().Accept(this);
+
+    /// <summary>
+    /// A product chain given its first operand and its suffixes, folded left to right.
+    /// </summary>
+    private string? ProductChain(Antlr4.Runtime.Tree.IParseTree start, Unipi.MppgParser.Grammar.MppgParser.FunctionProductSuffixContext[] suffixes)
     {
-        var start = context.functionProductStart();
         var (result, compound) = start switch
         {
-            Unipi.MppgParser.Grammar.MppgParser.FunctionScalarMulRevContext or Unipi.MppgParser.Grammar.MppgParser.FunctionScalarCompositionRevContext => (Render(start), true),
+            Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstTailContext or Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstContext => (Render(start), true),
             _ => (Render(start), false)
         };
 
-        foreach (var suffix in context.functionProductSuffix())
+        foreach (var suffix in suffixes)
         {
             var op = suffix.GetChild(0).GetText();
             var operand = suffix.GetChild(1);
@@ -577,7 +606,7 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
     private static bool IsCompoundFunctionProduct(Unipi.MppgParser.Grammar.MppgParser.FunctionProductExpressionContext context) =>
         context is Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext chain
         && (chain.functionProductSuffix().Length > 0
-            || chain.functionProductStart() is Unipi.MppgParser.Grammar.MppgParser.FunctionScalarMulRevContext or Unipi.MppgParser.Grammar.MppgParser.FunctionScalarCompositionRevContext);
+            || chain.functionProductStart() is Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstContext);
 
     private static bool IsCompoundProduct(IParseTree operand) => operand switch
     {

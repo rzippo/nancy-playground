@@ -608,12 +608,41 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
         return [ApplyNumberFunctionSumCode(first, context.op.Type, second)];
     }
 
-    public override List<string> VisitFunctionProductChain(
-        Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context)
-    {
-        var result = context.functionProductStart().Accept(this).Single();
+    public override List<string> VisitFunctionProductChain(Unipi.MppgParser.Grammar.MppgParser.FunctionProductChainContext context) =>
+        ProductChain(context.functionProductStart(), context.functionProductSuffix());
 
-        foreach (var suffix in context.functionProductSuffix())
+    /// <summary>
+    /// A scalar-first product chain that starts a curve sum; its scalar is a child of the sum start.
+    /// </summary>
+    public override List<string> VisitFunctionScalarFirstChain(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstChainContext context) =>
+        ProductChain(context.functionScalarFirstTail(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a curve: the product chain the curve starts.
+    /// </summary>
+    public override List<string> VisitFunctionSumFunctionStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumFunctionStartContext context) =>
+        ProductChain(context.functionUnaryExpression(), context.functionProductSuffix());
+
+    /// <summary>
+    /// A curve sum that starts with a scalar: the tail after the scalar holds the operation.
+    /// </summary>
+    public override List<string> VisitFunctionSumScalarStart(Unipi.MppgParser.Grammar.MppgParser.FunctionSumScalarStartContext context) =>
+        context.functionSumScalarTail().Accept(this);
+
+    /// <summary>
+    /// A scalar-first product: the tail after the scalar holds the operation.
+    /// </summary>
+    public override List<string> VisitFunctionScalarFirst(Unipi.MppgParser.Grammar.MppgParser.FunctionScalarFirstContext context) =>
+        context.functionScalarFirstTail().Accept(this);
+
+    /// <summary>
+    /// A product chain given its first operand and its suffixes, folded left to right.
+    /// </summary>
+    private List<string> ProductChain(Antlr4.Runtime.Tree.IParseTree start, Unipi.MppgParser.Grammar.MppgParser.FunctionProductSuffixContext[] suffixes)
+    {
+        var result = start.Accept(this).Single();
+
+        foreach (var suffix in suffixes)
         {
             result = suffix switch
             {

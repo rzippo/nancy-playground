@@ -218,7 +218,7 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	/// <return>The visitor result.</return>
 	public virtual Result VisitFunctionSumFunctionStart([NotNull] MppgParser.FunctionSumFunctionStartContext context) { return VisitChildren(context); }
 	/// <summary>
-	/// Visit a parse tree produced by the <c>functionShiftMinMaxRev</c>
+	/// Visit a parse tree produced by the <c>functionSumScalarStart</c>
 	/// labeled alternative in <see cref="MppgParser.functionSumStart"/>.
 	/// <para>
 	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
@@ -227,7 +227,29 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
+	public virtual Result VisitFunctionSumScalarStart([NotNull] MppgParser.FunctionSumScalarStartContext context) { return VisitChildren(context); }
+	/// <summary>
+	/// Visit a parse tree produced by the <c>functionShiftMinMaxRev</c>
+	/// labeled alternative in <see cref="MppgParser.functionSumScalarTail"/>.
+	/// <para>
+	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
+	/// on <paramref name="context"/>.
+	/// </para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
 	public virtual Result VisitFunctionShiftMinMaxRev([NotNull] MppgParser.FunctionShiftMinMaxRevContext context) { return VisitChildren(context); }
+	/// <summary>
+	/// Visit a parse tree produced by the <c>functionScalarFirstChain</c>
+	/// labeled alternative in <see cref="MppgParser.functionSumScalarTail"/>.
+	/// <para>
+	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
+	/// on <paramref name="context"/>.
+	/// </para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	public virtual Result VisitFunctionScalarFirstChain([NotNull] MppgParser.FunctionScalarFirstChainContext context) { return VisitChildren(context); }
 	/// <summary>
 	/// Visit a parse tree produced by the <c>functionSumSubMinMaxSuffix</c>
 	/// labeled alternative in <see cref="MppgParser.functionSumSuffix"/>.
@@ -273,8 +295,19 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	/// <return>The visitor result.</return>
 	public virtual Result VisitFunctionProductFunctionStart([NotNull] MppgParser.FunctionProductFunctionStartContext context) { return VisitChildren(context); }
 	/// <summary>
-	/// Visit a parse tree produced by the <c>functionScalarMulRev</c>
+	/// Visit a parse tree produced by the <c>functionScalarFirst</c>
 	/// labeled alternative in <see cref="MppgParser.functionProductStart"/>.
+	/// <para>
+	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
+	/// on <paramref name="context"/>.
+	/// </para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	public virtual Result VisitFunctionScalarFirst([NotNull] MppgParser.FunctionScalarFirstContext context) { return VisitChildren(context); }
+	/// <summary>
+	/// Visit a parse tree produced by the <c>functionScalarMulRev</c>
+	/// labeled alternative in <see cref="MppgParser.functionScalarFirstTail"/>.
 	/// <para>
 	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
 	/// on <paramref name="context"/>.
@@ -285,7 +318,7 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	public virtual Result VisitFunctionScalarMulRev([NotNull] MppgParser.FunctionScalarMulRevContext context) { return VisitChildren(context); }
 	/// <summary>
 	/// Visit a parse tree produced by the <c>functionScalarDeconvolutionRev</c>
-	/// labeled alternative in <see cref="MppgParser.functionProductStart"/>.
+	/// labeled alternative in <see cref="MppgParser.functionScalarFirstTail"/>.
 	/// <para>
 	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
 	/// on <paramref name="context"/>.
@@ -296,7 +329,7 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	public virtual Result VisitFunctionScalarDeconvolutionRev([NotNull] MppgParser.FunctionScalarDeconvolutionRevContext context) { return VisitChildren(context); }
 	/// <summary>
 	/// Visit a parse tree produced by the <c>functionScalarCompositionRev</c>
-	/// labeled alternative in <see cref="MppgParser.functionProductStart"/>.
+	/// labeled alternative in <see cref="MppgParser.functionScalarFirstTail"/>.
 	/// <para>
 	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
 	/// on <paramref name="context"/>.
@@ -307,7 +340,7 @@ public partial class MppgBaseVisitor<Result> : AbstractParseTreeVisitor<Result>,
 	public virtual Result VisitFunctionScalarCompositionRev([NotNull] MppgParser.FunctionScalarCompositionRevContext context) { return VisitChildren(context); }
 	/// <summary>
 	/// Visit a parse tree produced by the <c>functionScalarScalarComposition</c>
-	/// labeled alternative in <see cref="MppgParser.functionProductStart"/>.
+	/// labeled alternative in <see cref="MppgParser.functionScalarFirstTail"/>.
 	/// <para>
 	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
 	/// on <paramref name="context"/>.
