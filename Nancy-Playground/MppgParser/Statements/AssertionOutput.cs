@@ -8,12 +8,12 @@ namespace Unipi.Nancy.Playground.MppgParser.Statements;
 public class AssertionOutput : StatementOutput
 {
     /// <summary>
-    /// The left expression.
+    /// The left side as compared: the constant curve of a number compared with a curve, else the expression of the left side.
     /// </summary>
     public required IExpression LeftExpression { get; init; }
 
     /// <summary>
-    /// The right expression.
+    /// The right side as compared: the constant curve of a number compared with a curve, else the expression of the right side.
     /// </summary>
     public required IExpression RightExpression { get; init; }
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Unipi.Nancy.Expressions;
 using Unipi.Nancy.MinPlusAlgebra;
 using Unipi.Nancy.Numerics;
 using Unipi.Nancy.Playground.MppgParser.Visitors;
@@ -114,28 +115,45 @@ public record class Assertion : Statement
         RightExpression.ParseTree(state);
         var (rc, rr) = RightExpression.Compute(state);
 
-        bool? result = null;
+        IExpression leftCompared, rightCompared;
+        bool result;
         if (lc is not null && rc is not null)
+        {
+            leftCompared = LeftExpression.NancyExpression!;
+            rightCompared = RightExpression.NancyExpression!;
             result = CompareCurves(lc, rc);
-        else if (lc is not null && rr is not null)
-            result = CompareCurves(lc, PureConstantCurve.Of(rr ?? 0));
-        else if (lr is not null && rc is not null)
-            result = CompareCurves(PureConstantCurve.Of(lr ?? 0), rc);
-        else if (lr is not null && rr is not null)
-            result = CompareRationals(lr ?? 0, rr ?? 0);
+        }
+        else if (lc is not null && rr is { } rightNumber)
+        {
+            var constant = PureConstantCurve.Of(rightNumber);
+            leftCompared = LeftExpression.NancyExpression!;
+            rightCompared = Expressions.Expressions.FromCurve(constant, name: "");
+            result = CompareCurves(lc, constant);
+        }
+        else if (lr is { } leftNumber && rc is not null)
+        {
+            var constant = PureConstantCurve.Of(leftNumber);
+            leftCompared = Expressions.Expressions.FromCurve(constant, name: "");
+            rightCompared = RightExpression.NancyExpression!;
+            result = CompareCurves(constant, rc);
+        }
+        else if (lr is { } left && rr is { } right)
+        {
+            leftCompared = LeftExpression.NancyExpression!;
+            rightCompared = RightExpression.NancyExpression!;
+            result = CompareRationals(left, right);
+        }
+        else
+            throw new InvalidOperationException("Each comparison operand must yield a number or a curve.");
         sw.Stop();
-
-        var output = (result is not null) 
-            ? ((result ?? false) ? "true" : "false")
-            : "Invalid?";
 
         return new AssertionOutput
         {
             StatementText = Text,
-            OutputText = output,
-            Result = result ?? false,
-            LeftExpression = LeftExpression.NancyExpression!,
-            RightExpression = RightExpression.NancyExpression!,
+            OutputText = result ? "true" : "false",
+            Result = result,
+            LeftExpression = leftCompared,
+            RightExpression = rightCompared,
             Time = sw.Elapsed,
             Warnings = LeftExpression.ExecutionWarnings.Concat(RightExpression.ExecutionWarnings).ToList(),
         };
