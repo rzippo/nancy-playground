@@ -132,14 +132,20 @@ public class Expression
     }
 
     /// <summary>
-    /// Computes the value, as a curve or as a number depending on which kind it resolves to.
+    /// Computes the value using each expression node's own settings.
     /// </summary>
-    public (Curve? function, Rational? number) Compute()
+    public (Curve? function, Rational? number) Compute() => Compute(null);
+
+    /// <summary>
+    /// Computes the value, as a curve or as a number depending on which kind it resolves to,
+    /// under the settings of <paramref name="state"/>.
+    /// </summary>
+    public (Curve? function, Rational? number) Compute(State? state)
     {
         if (NancyExpression is CurveExpression ce)
-            return (ce.Compute(), null);
+            return (ce.ComputeIn(state), null);
         else if (NancyExpression is RationalExpression re)
-            return (null, re.Compute());
+            return (null, re.ComputeIn(state));
         else
             throw new InvalidOperationException("No expression was parsed!");
     }

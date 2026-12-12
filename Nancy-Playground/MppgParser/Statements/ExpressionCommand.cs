@@ -40,12 +40,12 @@ public record class ExpressionCommand : Statement
         {
             case CurveExpression ce:
             {
-                ce.Compute();
+                ce.ComputeIn(state);
                 break;
             }
             case RationalExpression re:
             {
-                re.Compute();
+                re.ComputeIn(state);
                 break;
             }
             default:

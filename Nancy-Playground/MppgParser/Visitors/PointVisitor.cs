@@ -60,6 +60,6 @@ public class PointVisitor : MppgBaseVisitor<Point>
         if (expression is not RationalExpression rationalExpression)
             throw new InvalidOperationException("Expected a numeric expression in point endpoint.");
 
-        return rationalExpression.Compute();
+        return rationalExpression.ComputeIn(_state);
     }
 }

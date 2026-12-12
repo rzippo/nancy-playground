@@ -51,7 +51,7 @@ public record class PropertyAssertion : Statement
     public override string Execute(State state)
     {
         Operand.ParseTree(state);
-        var (curve, rational) = Operand.Compute();
+        var (curve, rational) = Operand.Compute(state);
         return Evaluate(curve, rational) ? "true" : "false";
     }
 
@@ -62,7 +62,7 @@ public record class PropertyAssertion : Statement
     {
         var sw = Stopwatch.StartNew();
         Operand.ParseTree(state);
-        var (curve, rational) = Operand.Compute();
+        var (curve, rational) = Operand.Compute(state);
         var result = Evaluate(curve, rational);
         sw.Stop();
 

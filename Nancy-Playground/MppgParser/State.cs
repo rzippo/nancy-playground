@@ -13,6 +13,22 @@ public class State
     private Dictionary<string, RationalExpression> NumberVariables { get; init; } = new();
 
     /// <summary>
+    /// The cache policy for evaluations in this session, fixed when the state is created.
+    /// A null policy uses each expression's own cache settings.
+    /// </summary>
+    /// <remarks>
+    /// The policy applies when a value is computed; a cache hit does not release existing intermediates.
+    /// Node settings and computation settings are unchanged.
+    /// </remarks>
+    public CacheSettings? CacheSettings
+    {
+        get => EvaluationSettings?.CacheSettings;
+        init => EvaluationSettings = value is null ? null : new ExpressionSettings { CacheSettings = value };
+    }
+
+    internal ExpressionSettings? EvaluationSettings { get; private init; }
+
+    /// <summary>
     /// An empty state, with no variable declared.
     /// </summary>
     public State()

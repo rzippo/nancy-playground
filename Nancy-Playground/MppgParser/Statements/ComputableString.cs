@@ -46,7 +46,7 @@ public class ComputableString
             else if (piece is Expression expression)
             {
                 expression.ParseTree(state);
-                var (c, r) = expression.Compute();
+                var (c, r) = expression.Compute(state);
                 if(c is not null)
                     sb.Append(c);
                 else if (r is not null)

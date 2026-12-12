@@ -72,10 +72,10 @@ public record class Assertion : Statement
     public override string Execute(State state)
     {
         LeftExpression.ParseTree(state);
-        var (lc, lr) = LeftExpression.Compute();
+        var (lc, lr) = LeftExpression.Compute(state);
 
         RightExpression.ParseTree(state);
-        var (rc, rr) = RightExpression.Compute();
+        var (rc, rr) = RightExpression.Compute(state);
 
         bool? result = null;
         if (lc is not null && rc is not null)
@@ -130,10 +130,10 @@ public record class Assertion : Statement
     {
         var sw = Stopwatch.StartNew();
         LeftExpression.ParseTree(state);
-        var (lc, lr) = LeftExpression.Compute();
+        var (lc, lr) = LeftExpression.Compute(state);
 
         RightExpression.ParseTree(state);
-        var (rc, rr) = RightExpression.Compute();
+        var (rc, rr) = RightExpression.Compute(state);
 
         bool? result = null;
         if (lc is not null && rc is not null)

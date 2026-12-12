@@ -21,8 +21,8 @@ public partial class ExpressionVisitor
         if (irateExp is not RationalExpression rateExp || ilatencyExp is not RationalExpression latencyExp)
             throw new Exception("Expected rate and latency expressions");
 
-        var rate = rateExp.Compute();
-        var latency = latencyExp.Compute();
+        var rate = rateExp.ComputeIn(State);
+        var latency = latencyExp.ComputeIn(State);
 
         if (latency.IsPlusInfinite)
             return Expressions.Expressions.FromCurve(Curve.PlusInfinite(), name: "epsilon");
@@ -51,8 +51,8 @@ public partial class ExpressionVisitor
         if (iaExp is not RationalExpression aExp || ibExp is not RationalExpression bExp)
             throw new Exception("Expected a and b expressions");
 
-        var a = aExp.Compute();
-        var b = bExp.Compute();
+        var a = aExp.ComputeIn(State);
+        var b = bExp.ComputeIn(State);
 
         ConstructorArgument.Finite("bucket", "slope", a);
         ConstructorArgument.Finite("bucket", "constant", b);
@@ -78,8 +78,8 @@ public partial class ExpressionVisitor
         if (islopeExp is not RationalExpression slopeExp || iconstantExp is not RationalExpression constantExp)
             throw new Exception("Expected slope and constant expressions");
 
-        var slope = slopeExp.Compute();
-        var constant = constantExp.Compute();
+        var slope = slopeExp.ComputeIn(State);
+        var constant = constantExp.ComputeIn(State);
 
         if (slope.IsPlusInfinite)
             throw new InvalidOperationException("Only finite slopes allowed");
@@ -123,8 +123,8 @@ public partial class ExpressionVisitor
         if (ioExp is not RationalExpression oExp || ihExp is not RationalExpression hExp)
             throw new Exception("Expected expressions for o and h");
 
-        var o = oExp.Compute();
-        var h = hExp.Compute();
+        var o = oExp.ComputeIn(State);
+        var h = hExp.ComputeIn(State);
 
         ConstructorArgument.Finite("step", "time", o);
         ConstructorArgument.NonNegative("step", "time", o);
@@ -151,9 +151,9 @@ public partial class ExpressionVisitor
         if (ioExp is not RationalExpression oExp || ilExp is not RationalExpression lExp || ihExp is not RationalExpression hExp)
             throw new Exception("Expected expressions for o, l and h");
 
-        var o = oExp.Compute();
-        var l = lExp.Compute();
-        var h = hExp.Compute();
+        var o = oExp.ComputeIn(State);
+        var l = lExp.ComputeIn(State);
+        var h = hExp.ComputeIn(State);
 
         ConstructorArgument.Finite("stair", "length", l);
         ConstructorArgument.Positive("stair", "length", l);
@@ -179,7 +179,7 @@ public partial class ExpressionVisitor
         if (idExp is not RationalExpression dExp)
             throw new Exception("Expected expression for d");
 
-        var d = dExp.Compute();
+        var d = dExp.ComputeIn(State);
 
         ConstructorArgument.Finite("delay", "offset", d);
         ConstructorArgument.NonNegative("delay", "offset", d);
@@ -314,7 +314,7 @@ public partial class ExpressionVisitor
         var expression = context.Accept(this);
         if (expression is not RationalExpression rationalExpression)
             throw new InvalidOperationException($"The {fieldName} takes a number, not a function: {statementText}");
-        return rationalExpression.Compute();
+        return rationalExpression.ComputeIn(State);
     }
 
     /// <summary>

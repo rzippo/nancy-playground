@@ -90,16 +90,27 @@ public partial class ExpressionVisitor
 
         foreach (var suffix in context.functionSumSuffix())
         {
-            result = suffix switch
+            switch (suffix)
             {
-                Unipi.MppgParser.Grammar.MppgParser.FunctionSumSubMinMaxSuffixContext sum =>
-                    ApplyFunctionFunctionSum((CurveExpression)result, sum.op.Type,
-                        (CurveExpression)sum.functionProductExpression().Accept(this)),
-                Unipi.MppgParser.Grammar.MppgParser.FunctionShiftMinMaxSuffixContext shift =>
-                    ApplyFunctionNumberSum((CurveExpression)result, shift.op.Type,
-                        (RationalExpression)shift.numberProductExpression().Accept(this)),
-                _ => throw new InvalidOperationException($"Unexpected function sum suffix: {suffix.GetType().Name}")
-            };
+                case Unipi.MppgParser.Grammar.MppgParser.FunctionSumSubMinMaxSuffixContext sum:
+                    result = ApplyFunctionFunctionSum((CurveExpression)result, sum.op.Type,
+                        (CurveExpression)sum.functionProductExpression().Accept(this));
+                    break;
+                case Unipi.MppgParser.Grammar.MppgParser.FunctionShiftMinMaxSuffixContext shift:
+                    var left = (CurveExpression)result;
+                    var right = (RationalExpression)shift.numberProductExpression().Accept(this);
+                    result = shift.op.Type switch
+                    {
+                        Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(left, right),
+                        Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(left, right.Negate()),
+                        Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(left, new PureConstantCurve(right.ComputeIn(State))),
+                        Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(left, new PureConstantCurve(right.ComputeIn(State))),
+                        _ => throw new InvalidOperationException($"Unexpected operation type: {shift.op.Type}")
+                    };
+                    break;
+                default:
+                    throw new InvalidOperationException($"Unexpected function sum suffix: {suffix.GetType().Name}");
+            }
         }
 
         return result;
@@ -114,7 +125,14 @@ public partial class ExpressionVisitor
         var scalar = (RationalExpression)context.numberExpression().Accept(this);
         var curve = (CurveExpression)context.functionProductExpression().Accept(this);
 
-        return ApplyNumberFunctionSum(scalar, context.op.Type, curve);
+        return context.op.Type switch
+        {
+            Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(curve, scalar),
+            Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(curve.Negate(), scalar),
+            Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(curve, new PureConstantCurve(scalar.ComputeIn(State))),
+            Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(curve, new PureConstantCurve(scalar.ComputeIn(State))),
+            _ => throw new InvalidOperationException($"Unexpected operation type: {context.op.Type}")
+        };
     }
 
     /// <summary>
@@ -174,34 +192,8 @@ public partial class ExpressionVisitor
             _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
         };
 
-    private static IExpression ApplyFunctionNumberSum(
-        CurveExpression left,
-        int operationType,
-        RationalExpression right) =>
-        operationType switch
-        {
-            Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(left, right),
-            Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(left, right.Negate()),
-            Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(left, new PureConstantCurve(right.Compute())),
-            Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(left, new PureConstantCurve(right.Compute())),
-            _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
-        };
-
-    private static IExpression ApplyNumberFunctionSum(
-        RationalExpression left,
-        int operationType,
-        CurveExpression right) =>
-        operationType switch
-        {
-            Unipi.MppgParser.Grammar.MppgParser.PLUS => Expressions.Expressions.VerticalShift(right, left),
-            Unipi.MppgParser.Grammar.MppgParser.MINUS => Expressions.Expressions.VerticalShift(right.Negate(), left),
-            Unipi.MppgParser.Grammar.MppgParser.WEDGE => Expressions.Expressions.Minimum(right, new PureConstantCurve(left.Compute())),
-            Unipi.MppgParser.Grammar.MppgParser.VEE => Expressions.Expressions.Maximum(right, new PureConstantCurve(left.Compute())),
-            _ => throw new InvalidOperationException($"Unexpected operation type: {operationType}")
-        };
-
-    private static CurveExpression ConstantCurveExpression(RationalExpression value) =>
-        Expressions.Expressions.FromCurve(new PureConstantCurve(value.Compute()));
+    private CurveExpression ConstantCurveExpression(RationalExpression value) =>
+        Expressions.Expressions.FromCurve(new PureConstantCurve(value.ComputeIn(State)));
 	    
     /// <summary>
     /// Builds the expression of <c>star</c>, also spelled <c>subaddclosure</c>, the sub-additive closure of a curve.

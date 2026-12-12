@@ -150,7 +150,7 @@ public partial class ExpressionVisitor
         var @base = Operand(operands[0], context);
         var exponent = Operand(operands[1], context);
 
-        var exponentValue = exponent.Compute();
+        var exponentValue = exponent.ComputeIn(State);
         if (!exponentValue.IsInteger)
             throw new Exception(
                 $"Invalid expression \"{context.GetJoinedText()}\": "

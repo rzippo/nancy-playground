@@ -51,14 +51,14 @@ public record class Assignment : Statement
                 case CurveExpression ce:
                 {
                     if(computeValue) 
-                        ce.Compute();
+                        ce.ComputeIn(state);
                     state.StoreVariable(VariableName, ce, overwrite, changeType);
                     break;
                 }
                 case RationalExpression re:
                 {
                     if(computeValue) 
-                        re.Compute();
+                        re.ComputeIn(state);
                     state.StoreVariable(VariableName, re, overwrite, changeType);
                     break;
                 }
@@ -98,14 +98,14 @@ public record class Assignment : Statement
             case CurveExpression ce:
             {
                 if(immediateComputeValue)
-                    ce.Compute();
+                    ce.ComputeIn(state);
                 state.StoreVariable(VariableName, ce, overwrite, changeType);
                 break;
             }
             case RationalExpression re:
             {
                 if(immediateComputeValue)
-                    re.Compute();
+                    re.ComputeIn(state);
                 state.StoreVariable(VariableName, re, overwrite, changeType);
                 break;
             }

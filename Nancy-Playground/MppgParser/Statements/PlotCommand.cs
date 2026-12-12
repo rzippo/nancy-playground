@@ -37,7 +37,7 @@ public record class PlotCommand : Statement
             {   
                 ex.ParseTree(state);
                 if(ex.NancyExpression is CurveExpression ce)
-                    return (ce.Name, ce.Compute());
+                    return (ce.Name, ce.ComputeIn(state));
                 else
                     throw new Exception("Cannot plot a number.");
             })
@@ -78,8 +78,8 @@ public record class PlotCommand : Statement
 
         l.Left.ParseTree(state);
         l.Right.ParseTree(state);
-        var (leftFunction, leftNumber) = l.Left.Compute();
-        var (rightFunction, rightNumber) = l.Right.Compute();
+        var (leftFunction, leftNumber) = l.Left.Compute(state);
+        var (rightFunction, rightNumber) = l.Right.Compute(state);
         if (leftFunction is not null || rightFunction is not null || leftNumber is null || rightNumber is null)
             throw new Exception($"'{optionName}' takes numbers, not functions.");
 

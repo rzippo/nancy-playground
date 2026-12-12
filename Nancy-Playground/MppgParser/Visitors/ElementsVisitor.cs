@@ -171,7 +171,7 @@ public class ElementsVisitor : MppgBaseVisitor<IEnumerable<Element>>
         if (expression is not RationalExpression rationalExpression)
             throw new InvalidOperationException("Expected a numeric expression in segment slope.");
 
-        return rationalExpression.Compute();
+        return rationalExpression.ComputeIn(_state);
     }
 
     private Point NormalizeRightPointIfNeeded(Point leftPoint, Point rightPoint, Rational slope)
