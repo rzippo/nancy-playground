@@ -250,6 +250,38 @@ public partial class MppgParser : Parser {
 	        _variableTypes[name] = type;
 	        if (_diagnosticTypes != null)
 	            _diagnosticTypes = _diagnosticTypes.SetItem(name, type);
+	        // Matching parentheses are independent of declarations.
+	        _functionBrackets = new();
+	        _functionFreeBrackets = new();
+	        _functionFreeToLineEnd = new();
+	        _segments = new();
+	    }
+
+	    // Scan results are keyed by absolute token index.
+	    // Where each bracket closes, or Unclosed where it does not close on its line: this depends on the tokens alone.
+	    private readonly Dictionary<int, int> _closingParenthesis = new();
+	    private const int Unclosed = -1;
+	    // Brackets whose content, scanned as a segment, names a function.
+	    private HashSet<int> _functionBrackets = new();
+	    // Brackets whose content names no function.
+	    private HashSet<int> _functionFreeBrackets = new();
+	    // Brackets a scan left open at the end of their line without meeting a function: no function follows them on the line.
+	    private HashSet<int> _functionFreeToLineEnd = new();
+	    // Answers of the expression-segment scan, by the index it starts at.
+	    private Dictionary<int, bool> _segments = new();
+
+	    private int AbsoluteIndex(int lookaheadIndex) => TokenStream.Index + lookaheadIndex - 1;
+	    private int LookaheadIndex(int absoluteIndex) => absoluteIndex - TokenStream.Index + 1;
+
+	    /// <summary>Resets the parser and clears cached scan results while retaining variable declarations.</summary>
+	    public override void Reset()
+	    {
+	        base.Reset();
+	        _closingParenthesis.Clear();
+	        _functionBrackets.Clear();
+	        _functionFreeBrackets.Clear();
+	        _functionFreeToLineEnd.Clear();
+	        _segments.Clear();
 	    }
 
 	    public void SetVariableTypes(IEnumerable<KeyValuePair<string, VariableType>> variableTypes)
@@ -447,23 +479,45 @@ public partial class MppgParser : Parser {
 
 	    private int FindMatchingRightParenthesis(int leftParenthesisIndex)
 	    {
-	        var depth = 0;
+	        if (_closingParenthesis.TryGetValue(AbsoluteIndex(leftParenthesisIndex), out var known))
+	            return known == Unclosed ? NotFound : LookaheadIndex(known) + 1;
+
+	        var open = new Stack<int>();
 
 	        for (var index = leftParenthesisIndex;; index++)
 	        {
 	            var token = TokenStream.LT(index);
 	            var text = token.Text;
 
-	            // a statement ends at its line, so an unclosed parenthesis has no match beyond it
+	            // a statement ends at its line, so an unclosed parenthesis has no match beyond it,
+	            // nor has any bracket around it
 	            if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
+	            {
+	                foreach (var left in open)
+	                    _closingParenthesis[left] = Unclosed;
 	                return NotFound;
+	            }
 
 	            if (text == "(")
-	                depth++;
+	            {
+	                // an inner bracket whose match is known is skipped whole
+	                if (open.Count > 0 && _closingParenthesis.TryGetValue(AbsoluteIndex(index), out var inner))
+	                {
+	                    if (inner == Unclosed)
+	                    {
+	                        foreach (var left in open)
+	                            _closingParenthesis[left] = Unclosed;
+	                        return NotFound;
+	                    }
+	                    index = LookaheadIndex(inner);
+	                    continue;
+	                }
+	                open.Push(AbsoluteIndex(index));
+	            }
 	            else if (text == ")")
 	            {
-	                depth--;
-	                if (depth == 0)
+	                _closingParenthesis[open.Pop()] = AbsoluteIndex(index);
+	                if (open.Count == 0)
 	                    return index + 1;
 	            }
 	        }
@@ -471,7 +525,19 @@ public partial class MppgParser : Parser {
 
 	    private bool ExpressionSegmentContainsFunction(int startIndex)
 	    {
-	        return ExpressionSegmentContainsFunctionUntil(startIndex, IsExpressionDelimiter);
+	        // the content of a bracket an earlier scan crossed
+	        var bracket = AbsoluteIndex(startIndex) - 1;
+	        if (_functionFreeBrackets.Contains(bracket))
+	            return false;
+	        if (_functionBrackets.Contains(bracket))
+	            return true;
+	        if (_functionFreeToLineEnd.Contains(bracket))
+	            return false;
+	        var start = AbsoluteIndex(startIndex);
+	        if (_segments.TryGetValue(start, out var known))
+	            return known;
+
+	        return _segments[start] = ExpressionSegmentContainsFunctionUntil(startIndex, IsExpressionDelimiter);
 	    }
 
 	    private bool SumOperandContainsFunction(int startIndex)
@@ -488,17 +554,46 @@ public partial class MppgParser : Parser {
 	    // Number-returning calls are skipped so f(x) and hDev(f, g) stay scalar at their call site.
 	    private bool ExpressionSegmentContainsFunctionUntil(int startIndex, Func<IToken, bool> isDelimiter)
 	    {
-	        var depth = 0;
+	        // the brackets this scan is inside, each with whether a delimiter at its own level was met, which would end its own scan
+	        var open = new Stack<(int Index, bool Delimited)>();
 
 	        for (var index = startIndex;; index++)
 	        {
 	            var token = TokenStream.LT(index);
 	            var text = token.Text;
 
-	            if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
-	                return false;
+	            if (text == "(" && _functionFreeBrackets.Contains(AbsoluteIndex(index))
+	                && _closingParenthesis.TryGetValue(AbsoluteIndex(index), out var close))
+	            {
+	                index = LookaheadIndex(close);
+	                continue;
+	            }
 
-	            if (depth == 0 && isDelimiter(token))
+	            // a bracket after which no function follows on the line
+	            if (text == "(" && _functionFreeToLineEnd.Contains(AbsoluteIndex(index)))
+	            {
+	                foreach (var (left, _) in open)
+	                    _functionFreeToLineEnd.Add(left);
+	                return false;
+	            }
+
+	            // a bracket an earlier scan found a function in, at its own level
+	            if (text == "(" && _functionBrackets.Contains(AbsoluteIndex(index)))
+	            {
+	                foreach (var (left, delimited) in open)
+	                    if (!delimited)
+	                        _functionBrackets.Add(left);
+	                return true;
+	            }
+
+	            if (token.Type == TokenConstants.EOF || token.Type == NEW_LINE)
+	            {
+	                foreach (var (left, _) in open)
+	                    _functionFreeToLineEnd.Add(left);
+	                return false;
+	            }
+
+	            if (open.Count == 0 && isDelimiter(token))
 	            {
 	                if (text != "+" && text != "-")
 	                    return false;
@@ -511,6 +606,9 @@ public partial class MppgParser : Parser {
 	                }
 	            }
 
+	            if (open.Count > 0 && text != ")" && IsExpressionDelimiter(token) && !open.Peek().Delimited)
+	                open.Push((open.Pop().Index, true));
+
 	            var numberReturningCallEnd = TryGetNumberReturningFunctionCallEnd(index);
 	            if (numberReturningCallEnd != NotFound)
 	            {
@@ -518,24 +616,29 @@ public partial class MppgParser : Parser {
 	                continue;
 	            }
 
-	            if (IsName(token.Type) && IsFunctionVariableReferenceAt(index))
+	            if (IsName(token.Type) && IsFunctionVariableReferenceAt(index)
+	                || !IsName(token.Type) && FunctionExpressionStarters.Contains(text)
+	                // every composition returns a curve, including the one between two scalars
+	                || !IsName(token.Type) && text == "comp")
+	            {
+	                foreach (var (left, delimited) in open)
+	                    if (!delimited)
+	                        _functionBrackets.Add(left);
 	                return true;
-
-	            if (!IsName(token.Type) && FunctionExpressionStarters.Contains(text))
-	                return true;
-
-	            // every composition returns a curve, including the one between two scalars
-	            if (!IsName(token.Type) && text == "comp")
-	                return true;
+	            }
 
 	            if (text == "(")
-	                depth++;
+	            {
+	                open.Push((AbsoluteIndex(index), false));
+	            }
 	            else if (text == ")")
 	            {
-	                if (depth == 0)
+	                if (open.Count == 0)
 	                    return false;
 
-	                depth--;
+	                var (left, _) = open.Pop();
+	                _closingParenthesis[left] = AbsoluteIndex(index);
+	                _functionFreeBrackets.Add(left);
 	            }
 	        }
 	    }
