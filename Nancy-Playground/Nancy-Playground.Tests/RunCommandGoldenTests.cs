@@ -5,6 +5,7 @@ using CliWrap;
 using CliWrap.Buffered;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -95,9 +96,9 @@ public class RunCommandGoldenTests
     /// Builds and launches the actual app, testing its CLI output. 
     /// </summary>
     [Theory]
-    [MemberData(nameof(GoldenTestCases))]
+    [MemberData(nameof(GoldenTestCasesForEachParse))]
     [ExcludeFromCodeCoverage]
-    public async Task CliTestEquivalence(string caseDir)
+    public async Task CliTestEquivalence(string caseDir, DiagnosticParse diagnostics)
     {
         _testOutputHelper.WriteLine($"RUNNING TEST CASE: {caseDir}");
         // Arrange: locate the CLI dll built for *this* test run's TFM.
@@ -113,7 +114,7 @@ public class RunCommandGoldenTests
         var tfm = GetCurrentTfmFromPath(cliDllPath);
 
         List<string> args = [
-            "run",
+            "run", "--syntax-errors", diagnostics.ToString(),
             Path.Combine(caseDir, "input.txt"),
             "--deterministic",
             "--no-welcome"
@@ -148,9 +149,9 @@ public class RunCommandGoldenTests
         var actualOut = UpToTheFirstSyntaxError(Normalize(result.StandardOutput));
         var actualErr = Normalize(result.StandardError);
 
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.stdout.txt"), result.StandardOutput);
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.stderr.txt"), result.StandardError);
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.exitcode.txt"), result.ExitCode.ToString());
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.stdout.txt"), result.StandardOutput);
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.stderr.txt"), result.StandardError);
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.exitcode.txt"), result.ExitCode.ToString());
         
         // Assert
         Assert.Equal(expectedExit, result.ExitCode);
@@ -165,8 +166,8 @@ public class RunCommandGoldenTests
     /// Provides a debug path, and test coverage metrics.
     /// </remarks>
     [Theory]
-    [MemberData(nameof(GoldenTestCases))]
-    public void AppTesterEquivalence(string caseDir)
+    [MemberData(nameof(GoldenTestCasesForEachParse))]
+    public void AppTesterEquivalence(string caseDir, DiagnosticParse diagnostics)
     {
         // must be setup here, since AppTesters inherit it
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -175,7 +176,7 @@ public class RunCommandGoldenTests
         _testOutputHelper.WriteLine($"caseDir: {Path.GetFullPath(caseDir)}");
 
         List<string> args = [
-            "run",
+            "run", "--syntax-errors", diagnostics.ToString(),
             Path.Combine(caseDir, "input.txt"),
             "--deterministic",
             "--no-welcome"
@@ -207,4 +208,7 @@ public class RunCommandGoldenTests
         Assert.Equal(expectedOut, actualOut);
         // no current way to test stderr in Spectre.Console?
     }
+
+    /// <summary>Each golden case directory paired with each diagnostic parse.</summary>
+    public static IEnumerable<object[]> GoldenTestCasesForEachParse => DiagnosticParses.Cross(GoldenTestCases());
 }

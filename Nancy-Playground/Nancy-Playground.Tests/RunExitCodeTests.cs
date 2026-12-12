@@ -1,6 +1,7 @@
 using System.Text;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -41,9 +42,10 @@ public class RunExitCodeTests
     /// <summary>
     /// A syntax error under <c>Stop</c> abandons the run before anything is executed.
     /// </summary>
-    [Fact]
-    public void ASyntaxErrorUnderStopExitsOne()
-        => Assert.Equal(1, RunScript(SyntaxErrorProgram, "Stop"));
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ASyntaxErrorUnderStopExitsOne(DiagnosticParse diagnostics)
+        => Assert.Equal(1, RunScript(SyntaxErrorProgram, "Stop", diagnostics));
 
     /// <summary>
     /// Under <c>Continue</c> the same errors are warnings, and the run reaches its end.
@@ -51,13 +53,14 @@ public class RunExitCodeTests
     /// <remarks>
     /// Release only: <c>ProgramContext.ExecuteNextStatement</c> rethrows under <c>#if DEBUG</c>, so the failure never becomes an <c>ErrorOutput</c> and the run does not reach this path at all.
     /// </remarks>
-    [Fact]
-    public void ASyntaxErrorUnderContinueExitsZero()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ASyntaxErrorUnderContinueExitsZero(DiagnosticParse diagnostics)
     {
 #if DEBUG
         Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
 #endif
-        Assert.Equal(0, RunScript(SyntaxErrorProgram, "Continue"));
+        Assert.Equal(0, RunScript(SyntaxErrorProgram, "Continue", diagnostics));
     }
 
     /// <summary>
@@ -110,10 +113,11 @@ public class RunExitCodeTests
             ["run", script.Path, "--deterministic", "--no-welcome", "--syntax-version", "banana"]));
     }
 
-    private static int RunScript(string program, string onError)
+    private static int RunScript(string program, string onError, DiagnosticParse? syntaxErrors = null)
     {
         using var script = TemporaryScript.Create(program);
-        return Run(["run", script.Path, "--deterministic", "--no-welcome", "--on-error", onError]);
+        string[] parse = syntaxErrors is { } chosen ? ["--syntax-errors", chosen.ToString()] : [];
+        return Run(["run", script.Path, "--deterministic", "--no-welcome", "--on-error", onError, .. parse]);
     }
 
     private static int Run(string[] args)

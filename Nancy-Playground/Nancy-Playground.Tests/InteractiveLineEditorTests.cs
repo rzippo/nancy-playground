@@ -1,6 +1,7 @@
 using Spectre.Console;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -271,8 +272,9 @@ public class InteractiveLineEditorTests
         Assert.DoesNotContain("Syntax error", console.Output);
     }
 
-    [Fact]
-    public void InteractiveCommand_SyntaxVersionAppliesWhereNoDirectiveIsTyped()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveCommand_SyntaxVersionAppliesWhereNoDirectiveIsTyped(DiagnosticParse diagnostics)
     {
         var console = new TestConsole();
         console.Profile.Capabilities.Interactive = true;
@@ -286,7 +288,7 @@ public class InteractiveLineEditorTests
             config.AddCommand<InteractiveCommand>("interactive");
         });
 
-        var result = app.Run(["interactive", "--mute-welcome-message", "--syntax-version", "1.0"]);
+        var result = app.Run(["interactive", "--syntax-errors", diagnostics.ToString(), "--mute-welcome-message", "--syntax-version", "1.0"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("Syntax error", console.Output);
@@ -297,8 +299,9 @@ public class InteractiveLineEditorTests
     /// SyntaxVersionDirectiveApplied), so a directive the user then types hits the existing "duplicate
     /// directive" path rather than applying.
     /// </summary>
-    [Fact]
-    public void InteractiveCommand_SyntaxVersionForcedRejectsATypedDirective()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveCommand_SyntaxVersionForcedRejectsATypedDirective(DiagnosticParse diagnostics)
     {
         var console = new TestConsole();
         console.Profile.Capabilities.Interactive = true;
@@ -313,7 +316,7 @@ public class InteractiveLineEditorTests
             config.AddCommand<InteractiveCommand>("interactive");
         });
 
-        var result = app.Run(["interactive", "--mute-welcome-message", "--syntax-version-forced", "1.0"]);
+        var result = app.Run(["interactive", "--syntax-errors", diagnostics.ToString(), "--mute-welcome-message", "--syntax-version-forced", "1.0"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("Duplicate syntax version directive", console.Output);
@@ -344,8 +347,9 @@ public class InteractiveLineEditorTests
     /// 'upnoninc' is a 1.4 keyword, so a session that declares 1.3 must not suggest it: Tab leaves
     /// the buffer as typed, and the word 'upnoninc' never reaches the echoed output.
     /// </summary>
-    [Fact]
-    public void InteractiveCommand_VersionDirective_NarrowsAutocompleteToThatVersion()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveCommand_VersionDirective_NarrowsAutocompleteToThatVersion(DiagnosticParse diagnostics)
     {
         var console = new TestConsole();
         console.Profile.Capabilities.Interactive = true;
@@ -361,7 +365,7 @@ public class InteractiveLineEditorTests
             config.AddCommand<InteractiveCommand>("interactive");
         });
 
-        var result = app.Run(["interactive", "--mute-welcome-message"]);
+        var result = app.Run(["interactive", "--syntax-errors", diagnostics.ToString(), "--mute-welcome-message"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.DoesNotContain("upnoninc", console.Output);
@@ -371,8 +375,9 @@ public class InteractiveLineEditorTests
     /// The same prefix, under the default (latest) version, does complete: the narrowing in the test
     /// above is the declared version excluding the keyword, not Tab failing generally.
     /// </summary>
-    [Fact]
-    public void InteractiveCommand_LatestVersion_StillAutocompletesA1_4Keyword()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void InteractiveCommand_LatestVersion_StillAutocompletesA1_4Keyword(DiagnosticParse diagnostics)
     {
         var console = new TestConsole();
         console.Profile.Capabilities.Interactive = true;
@@ -387,7 +392,7 @@ public class InteractiveLineEditorTests
             config.AddCommand<InteractiveCommand>("interactive");
         });
 
-        var result = app.Run(["interactive", "--mute-welcome-message"]);
+        var result = app.Run(["interactive", "--syntax-errors", diagnostics.ToString(), "--mute-welcome-message"]);
 
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("upnoninc", console.Output);

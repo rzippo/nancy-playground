@@ -1,6 +1,7 @@
 using System.Text;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -13,25 +14,27 @@ public class ReleaseErrorHandlingTests
         printExpression(b)
         """;
 
-    [Fact]
-    public void StopAbortsBeforeExecutingRecoveredSyntaxErrorStatements()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void StopAbortsBeforeExecutingRecoveredSyntaxErrorStatements(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create(RecoveredSyntaxErrorProgram);
-        var (exitCode, output) = Run(script.Path, "Stop");
+        var (exitCode, output) = Run(script.Path, "Stop", diagnostics);
 
         Assert.Equal(1, exitCode);
         Assert.Contains("ERROR! Syntax errors, run aborted:", output);
         Assert.DoesNotContain("printExpression", output);
     }
 
-    [Fact]
-    public void ContinueFormatsRecoveredSyntaxErrorStatementsInRelease()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ContinueFormatsRecoveredSyntaxErrorStatementsInRelease(DiagnosticParse diagnostics)
     {
 #if DEBUG
         Assert.Skip("Release only: a Debug build rethrows an execution error instead of reporting it.");
 #endif
         using var script = TemporaryScript.Create(RecoveredSyntaxErrorProgram);
-        var (exitCode, output) = Run(script.Path, "Continue");
+        var (exitCode, output) = Run(script.Path, "Continue", diagnostics);
 
         Assert.Equal(0, exitCode);
         Assert.Contains("WARNING! Syntax errors:", output);
@@ -111,7 +114,7 @@ public class ReleaseErrorHandlingTests
         Assert.Contains("Execution error, line 2:", output);
     }
 
-    private static (int ExitCode, string Output) Run(string path, string onError)
+    private static (int ExitCode, string Output) Run(string path, string onError, DiagnosticParse? syntaxErrors = null)
     {
         var console = new TestConsole();
         console.Profile.Encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -124,6 +127,7 @@ public class ReleaseErrorHandlingTests
             config.AddCommand<RunCommand>("run");
         });
 
+        string[] parse = syntaxErrors is { } chosen ? ["--syntax-errors", chosen.ToString()] : [];
         var result = app.Run([
             "run",
             path,
@@ -134,7 +138,8 @@ public class ReleaseErrorHandlingTests
             "--run-mode",
             "PerStatement",
             "--on-error",
-            onError
+            onError,
+            .. parse
         ]);
 
         return (result.ExitCode, console.Output);

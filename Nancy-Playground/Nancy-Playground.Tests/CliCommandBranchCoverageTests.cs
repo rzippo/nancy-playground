@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -481,14 +482,15 @@ public class CliCommandBranchCoverageTests
         Assert.Contains("file already exists", output);
     }
 
-    [Fact]
-    public void ConvertInvalidSyntaxReportsCompileError()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ConvertInvalidSyntaxReportsCompileError(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("broken := (");
         using var dir = TemporaryDirectory.Create();
 
         var (exitCode, output) = ConvertCommand([
-            "convert",
+            "convert", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--output-file", Path.Combine(dir.Path, "program.cs"),
             "--overwrite",
@@ -499,14 +501,15 @@ public class CliCommandBranchCoverageTests
         Assert.Contains("Cannot compile program", output);
     }
 
-    [Fact]
-    public void ConvertInvalidSyntaxShowsTheOffendingLine()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ConvertInvalidSyntaxShowsTheOffendingLine(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("f := bucket(2, 5)\ng := f + missing");
         using var dir = TemporaryDirectory.Create();
 
         var (exitCode, output) = ConvertCommand([
-            "convert",
+            "convert", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--output-file", Path.Combine(dir.Path, "program.cs"),
             "--overwrite",
@@ -523,14 +526,15 @@ public class CliCommandBranchCoverageTests
     /// CommonExecutionSettings: 'printExpression' is a 1.1 keyword, so convert fails to compile it
     /// under 1.0 and succeeds once a version that has it applies.
     /// </summary>
-    [Fact]
-    public void ConvertSyntaxVersionFillsInWhereTheFileDeclaresNone()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ConvertSyntaxVersionFillsInWhereTheFileDeclaresNone(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("a := 1\nprintExpression(a)");
         using var dir = TemporaryDirectory.Create();
 
         var (exitCode, output) = ConvertCommand([
-            "convert",
+            "convert", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--output-file", Path.Combine(dir.Path, "program.cs"),
             "--overwrite",
@@ -561,14 +565,15 @@ public class CliCommandBranchCoverageTests
         Assert.Contains("Conversion complete.", output);
     }
 
-    [Fact]
-    public void ConvertSyntaxVersionForcedWinsOverTheFilesOwnDirective()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void ConvertSyntaxVersionForcedWinsOverTheFilesOwnDirective(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("#!syntax version 1.1\na := 1\nprintExpression(a)");
         using var dir = TemporaryDirectory.Create();
 
         var (exitCode, output) = ConvertCommand([
-            "convert",
+            "convert", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--output-file", Path.Combine(dir.Path, "program.cs"),
             "--overwrite",
@@ -606,13 +611,14 @@ public class CliCommandBranchCoverageTests
     /// is a 1.1 keyword, so under 1.0 it fails on the directiveless script and succeeds once the file's
     /// own 1.1 directive is left free to override the default.
     /// </summary>
-    [Fact]
-    public void RunSyntaxVersionFillsInWhereTheFileDeclaresNone()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void RunSyntaxVersionFillsInWhereTheFileDeclaresNone(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("a := 1\nprintExpression(a)");
 
         var (exitCode, output) = RunCommand([
-            "run",
+            "run", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--deterministic",
             "--no-welcome",
@@ -640,13 +646,14 @@ public class CliCommandBranchCoverageTests
         Assert.DoesNotContain("ERROR!", output);
     }
 
-    [Fact]
-    public void RunSyntaxVersionForcedWinsOverTheFilesOwnDirective()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void RunSyntaxVersionForcedWinsOverTheFilesOwnDirective(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("#!syntax version 1.1\na := 1\nprintExpression(a)");
 
         var (exitCode, output) = RunCommand([
-            "run",
+            "run", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--deterministic",
             "--no-welcome",
@@ -662,13 +669,14 @@ public class CliCommandBranchCoverageTests
     /// as a conflict: --syntax-version has a non-null default ("latest"), so there is no way to tell
     /// "the user typed it" apart from "it was never touched".
     /// </summary>
-    [Fact]
-    public void RunSyntaxVersionForcedWinsOverPlainSyntaxVersionWhenBothAreGiven()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void RunSyntaxVersionForcedWinsOverPlainSyntaxVersionWhenBothAreGiven(DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create("a := 1\nprintExpression(a)");
 
         var (exitCode, output) = RunCommand([
-            "run",
+            "run", "--syntax-errors", diagnostics.ToString(),
             script.Path,
             "--deterministic",
             "--no-welcome",

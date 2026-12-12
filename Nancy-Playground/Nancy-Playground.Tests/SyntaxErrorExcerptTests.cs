@@ -2,6 +2,7 @@ using Spectre.Console;
 using System.Text;
 using Spectre.Console.Cli.Testing;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -15,25 +16,29 @@ namespace Unipi.Nancy.Playground.Cli.Tests;
 /// </remarks>
 public class SyntaxErrorExcerptTests
 {
-    /// <summary>
-    /// A message naming a token on its own line is shown with that line alone.
-    /// </summary>
-    [Theory]
-    // 'zzz' is not a declared variable, written by the unknown-variable matcher
-    [InlineData("a := 1\nb := 2\nzzz", "b := 2", "zzz")]
-    // an operation of a later version, written by the keyword-of-a-later-version matcher
-    [InlineData(
-        "#!syntax version 1.0\nf := bucket(2, 5)\nprintExpression(f)",
-        "f := bucket(2, 5)",
-        "printExpression(f)")]
-    // an assignment written with '=', which lands on the name where it is undeclared and on the '='
-    // where it is not, so the same mistake was shown two ways before this
-    [InlineData("a := 1\nb = 2", "a := 1", "b = 2")]
-    [InlineData("f := bucket(2, 5)\nf = 3", "f := bucket(2, 5)", "f = 3")]
-    public void AMessageThatNamesItsOwnLineShowsOnlyThatLine(
-        string program, string previousLine, string offendingLine)
+    /// <summary>Pairs each message with its source and the preceding line.</summary>
+    public static IEnumerable<object[]> Excerpts
     {
-        var output = Run(program);
+        get
+        {
+            (string Program, string PreviousLine, string OffendingLine)[] cases =
+            [
+                ("a := 1\nb := 2\nzzz", "b := 2", "zzz"),
+                ("#!syntax version 1.0\nf := bucket(2, 5)\nprintExpression(f)", "f := bucket(2, 5)", "printExpression(f)"),
+                ("a := 1\nb = 2", "a := 1", "b = 2"),
+                ("f := bucket(2, 5)\nf = 3", "f := bucket(2, 5)", "f = 3")
+            ];
+            return DiagnosticParses.Cross(cases.Select(c => new object[] { c.Program, c.PreviousLine, c.OffendingLine }));
+        }
+    }
+
+    /// <summary>Checks that a message naming a token shows its own line alone.</summary>
+    [Theory]
+    [MemberData(nameof(Excerpts))]
+    public void AMessageThatNamesItsOwnLineShowsOnlyThatLine(
+        string program, string previousLine, string offendingLine, DiagnosticParse diagnostics)
+    {
+        var output = Run(program, diagnostics);
 
         Assert.Contains(offendingLine, output);
         Assert.DoesNotContain(previousLine, output);
@@ -45,10 +50,11 @@ public class SyntaxErrorExcerptTests
     /// <remarks>
     /// This is the default, so it also guards the change above from being widened into every message.
     /// </remarks>
-    [Fact]
-    public void AMessageAboutHowAStatementOpensKeepsTheLineBefore()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void AMessageAboutHowAStatementOpensKeepsTheLineBefore(DiagnosticParse diagnostics)
     {
-        var output = Run("f := bucket(2, 5)\n)");
+        var output = Run("f := bucket(2, 5)\n)", diagnostics);
 
         Assert.Contains("a statement cannot start with ')'", output);
         Assert.Contains("f := bucket(2, 5)", output);
@@ -90,25 +96,34 @@ public class SyntaxErrorExcerptTests
         Assert.Equal(expectPreviousLine, console.Output.Contains("a := 1"));
     }
 
-    /// <summary>Pairs text with its width in terminal cells.</summary>
-    public static TheoryData<string, int> Widths => new()
+    /// <summary>Checks the full highlight after the matcher moves the caret to the name.</summary>
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void HighlightSpansTheNameReportedByTheMatcher(DiagnosticParse diagnostics)
     {
-        { "😀😀", 4 }, { "𝄞", "𝄞".GetCellWidth() }, { "e\u0301", 1 }, { "\t", 4 }
-    };
+        var output = Run("#!syntax version 1.2\nfloor := 3\nx := floor(2)", diagnostics);
+        Assert.Contains("\t        ^^^^^", output.ReplaceLineEndings("\n").Split('\n'));
+    }
+
+    /// <summary>Pairs text and its width in terminal cells with each diagnostic parse.</summary>
+    public static IEnumerable<object[]> Widths => DiagnosticParses.Cross(new object[][]
+    {
+        ["😀😀", 4], ["𝄞", "𝄞".GetCellWidth()], ["e\u0301", 1], ["\t", 4]
+    });
 
     /// <summary>Checks that the caret under the invalid character follows the displayed prefix.</summary>
     [Theory]
     [MemberData(nameof(Widths))]
-    public void CaretFollowsTheDisplayedText(string text, int width)
+    public void CaretFollowsTheDisplayedText(string text, int width, DiagnosticParse diagnostics)
     {
-        var output = Run($"print(\"{text}\") @");
+        var output = Run($"print(\"{text}\") @", diagnostics);
         var lines = output.ReplaceLineEndings("\n").Split('\n');
         var index = Array.FindIndex(lines, line => line.Contains($"print(\"{text.Replace("\t", "    ")}\") @"));
         Assert.True(index >= 0);
         Assert.Equal("\t   " + new string(' ', 10 + width) + "^", lines[index + 1]);
     }
 
-    private static string Run(string program)
+    private static string Run(string program, DiagnosticParse diagnostics)
     {
         using var script = TemporaryScript.Create(program);
 
@@ -119,7 +134,7 @@ public class SyntaxErrorExcerptTests
 
         var app = new CommandAppTester(console: console);
         app.Configure(config => config.AddCommand<RunCommand>("run"));
-        app.Run(["run", script.Path, "--deterministic", "--no-welcome"]);
+        app.Run(["run", script.Path, "--deterministic", "--no-welcome", "--syntax-errors", diagnostics.ToString()]);
 
         return console.Output;
     }

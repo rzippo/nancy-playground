@@ -85,9 +85,9 @@ public class JsonTraceTests
     /// <returns>The records after the first, which gives the syntax version the script is read with.</returns>
     private static (int ExitCode, JObject[] Records) RunTrace(string script,
         RunMode? mode = null, CacheMode cache = CacheMode.ClearIntermediates,
-        OnErrorMode onError = OnErrorMode.Stop)
+        OnErrorMode onError = OnErrorMode.Stop, params string[] options)
     {
-        var (exitCode, records) = RunTraceRecords(script, mode, cache, onError);
+        var (exitCode, records) = RunTraceRecords(script, mode, cache, onError, options);
         Assert.Equal("syntaxVersion", (string?)records[0]["kind"]);
         return (exitCode, records[1..]);
     }
@@ -465,10 +465,11 @@ public class JsonTraceTests
     /// <summary>
     /// Checks that an incomplete assignment produces JSON error records and exit code one.
     /// </summary>
-    [Fact]
-    public void SyntaxErrorsAreJsonDiagnostics()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void SyntaxErrorsAreJsonDiagnostics(DiagnosticParse diagnostics)
     {
-        var (exit, records) = RunTrace("x :=");
+        var (exit, records) = RunTrace("x :=", options: ["--syntax-errors", diagnostics.ToString()]);
         Assert.Equal(1, exit);
         Assert.NotEmpty(records);
         Assert.All(records, r => Assert.Equal("error", (string?)r["kind"]));

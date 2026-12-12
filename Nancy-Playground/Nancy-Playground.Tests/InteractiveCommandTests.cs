@@ -1,6 +1,7 @@
 using System.Text;
 using Spectre.Console;
 using Spectre.Console.Testing;
+using Unipi.Nancy.Playground.MppgParser;
 
 namespace Unipi.Nancy.Playground.Cli.Tests;
 
@@ -75,8 +76,9 @@ public class InteractiveCommandTests
         }
     }
 
-    [Fact]
-    public void VersionDirectiveV1_0_IsAppliedToSubsequentLines()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void VersionDirectiveV1_0_IsAppliedToSubsequentLines(DiagnosticParse diagnostics)
     {
         var console = CreateConsole();
         console.Input.PushTypedLine("#!syntax version 1.0");
@@ -84,7 +86,7 @@ public class InteractiveCommandTests
         console.Input.PushTypedLine("plotTikz(f)");
         console.Input.PushTypedLine("!quit");
 
-        RunInteractive(console);
+        RunInteractive(console, syntaxErrors: diagnostics);
 
         Assert.Contains("Syntax version set to 1.0.", console.Output);
         // plotTikz requires syntax version 1.1
@@ -192,8 +194,9 @@ public class InteractiveCommandTests
         Assert.DoesNotContain("Syntax version set to", console.Output);
     }
 
-    [Fact]
-    public void Clear_AllowsANewVersionDirective()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void Clear_AllowsANewVersionDirective(DiagnosticParse diagnostics)
     {
         var console = CreateConsole();
         console.Input.PushTypedLine("#!syntax version 1.1");
@@ -203,7 +206,7 @@ public class InteractiveCommandTests
         console.Input.PushTypedLine("plotTikz(f)");
         console.Input.PushTypedLine("!quit");
 
-        RunInteractive(console);
+        RunInteractive(console, syntaxErrors: diagnostics);
 
         Assert.Contains("Syntax version set to 1.0.", console.Output);
         Assert.DoesNotContain("Duplicate syntax version directive.", console.Output);
@@ -290,8 +293,9 @@ public class InteractiveCommandTests
         }
     }
 
-    [Fact]
-    public void Load_AppliesVersionDirectiveOfALoadedProgram()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void Load_AppliesVersionDirectiveOfALoadedProgram(DiagnosticParse diagnostics)
     {
         var scriptPath = Path.Combine(Path.GetTempPath(), $"nancy-playground-{Guid.NewGuid():N}.mppg");
         File.WriteAllText(scriptPath,
@@ -307,7 +311,7 @@ public class InteractiveCommandTests
 
         try
         {
-            RunInteractive(console);
+            RunInteractive(console, syntaxErrors: diagnostics);
 
             Assert.Contains("Syntax version set to 1.0.", console.Output);
             // the loaded version holds for the rest of the session, hence plotTikz is rejected
@@ -556,8 +560,9 @@ public class InteractiveCommandTests
         Assert.DoesNotContain("Bye.", console.Output);
     }
 
-    [Fact]
-    public void Clear_ResetsVariables()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void Clear_ResetsVariables(DiagnosticParse diagnostics)
     {
         var console = CreateConsole();
         console.Input.PushTypedLine("f := ratency(1, 3)");
@@ -565,21 +570,22 @@ public class InteractiveCommandTests
         console.Input.PushTypedLine("f");
         console.Input.PushTypedLine("!quit");
 
-        RunInteractive(console);
+        RunInteractive(console, syntaxErrors: diagnostics);
 
         Assert.Contains("Session cleared.", console.Output);
         // f no longer exists, hence it cannot be parsed as a variable
         Assert.Contains("Syntax error:", console.Output);
     }
 
-    [Fact]
-    public void SyntaxError_ReportsTheOffendingLine()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void SyntaxError_ReportsTheOffendingLine(DiagnosticParse diagnostics)
     {
         var console = CreateConsole();
         console.Input.PushTypedLine("f := ratency(1,");
         console.Input.PushTypedLine("!quit");
 
-        RunInteractive(console);
+        RunInteractive(console, syntaxErrors: diagnostics);
 
         Assert.Contains("Syntax error:", console.Output);
         Assert.Contains("f := ratency(1,", console.Output);
@@ -629,14 +635,15 @@ public class InteractiveCommandTests
         Assert.Contains("a := 5", console.Output);
     }
 
-    [Fact]
-    public void PipedInput_HonoursInteractiveCommands()
+    [Theory]
+    [MemberData(nameof(DiagnosticParses.Each), MemberType = typeof(DiagnosticParses))]
+    public void PipedInput_HonoursInteractiveCommands(DiagnosticParse diagnostics)
     {
         var console = CreatePipedConsole();
         var input = new StringReader(string.Join(Environment.NewLine, "a := 5", "!clear", "a"));
 
         new TestableInteractiveCommand(console, input)
-            .Invoke(new InteractiveCommand.Settings { MuteWelcomeMessage = true });
+            .Invoke(new InteractiveCommand.Settings { MuteWelcomeMessage = true, SyntaxErrors = diagnostics });
 
         Assert.Contains("Session cleared.", console.Output);
     }
@@ -669,12 +676,14 @@ public class InteractiveCommandTests
         return console;
     }
 
-    private static int RunInteractive(TestConsole console, string? exportRoot = null, bool noGui = false) =>
+    private static int RunInteractive(
+        TestConsole console, string? exportRoot = null, bool noGui = false, DiagnosticParse? syntaxErrors = null) =>
         new TestableInteractiveCommand(console).Invoke(new InteractiveCommand.Settings
         {
             MuteWelcomeMessage = true,
             ExportRoot = exportRoot,
-            NoGui = noGui
+            NoGui = noGui,
+            SyntaxErrors = syntaxErrors ?? new InteractiveCommand.Settings().SyntaxErrors
         });
 
     private static string CreateTempDirectory()
