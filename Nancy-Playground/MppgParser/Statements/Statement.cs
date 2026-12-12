@@ -64,7 +64,7 @@ public abstract record class Statement
         string line,
         State? state,
         SyntaxVersion syntaxVersion,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
         // the entry rule is anchored at EOF, so input left over on the line is reported by the parser
         var entry = MppgParsing.Read(

@@ -113,7 +113,7 @@ public record class Program
         string text,
         SyntaxVersion? syntaxVersion,
         bool force = false,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
         // normalized here as well as in the parse, so the text the program carries and the text it was read
         // from are the same: convert and export write it back out.
@@ -328,7 +328,7 @@ public record class Program
         bool useCodeTrees = false,
         SyntaxVersion? syntaxVersion = null,
         bool force = false,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse
     )
         => ToNancyCode(text, useNancyExpressions, useCodeTrees, syntaxVersion, force, cacheSettings: null, diagnostics);
 
@@ -351,7 +351,7 @@ public record class Program
         SyntaxVersion? syntaxVersion,
         bool force,
         CacheSettings? cacheSettings,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
         if (cacheSettings is not null && !useNancyExpressions)
             throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
@@ -389,7 +389,7 @@ public record class Program
         bool useNancyExpressions = false,
         SyntaxVersion? syntaxVersion = null,
         bool force = false,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse
     )
         => ToNancyCodeTree(text, useNancyExpressions, syntaxVersion, force, cacheSettings: null, diagnostics);
 
@@ -410,7 +410,7 @@ public record class Program
         SyntaxVersion? syntaxVersion,
         bool force,
         CacheSettings? cacheSettings,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
         if (cacheSettings is not null && !useNancyExpressions)
             throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));

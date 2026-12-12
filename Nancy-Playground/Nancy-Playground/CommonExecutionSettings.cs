@@ -93,9 +93,9 @@ public class CommonExecutionSettings : CommandSettings
     /// <summary>
     /// Which parse reports the syntax errors of an invalid input.
     /// </summary>
-    [Description("Which parse reports the syntax errors of an invalid input. Available options: UntypedReparse (default), which parses the input again without typed names, and TypedParse, which parses it once.")]
+    [Description("Which parse reports the syntax errors of an invalid input. Available options: TypedParse (default), which parses the input once, and UntypedReparse, which parses an invalid input again without typed names.")]
     [CommandOption("--syntax-errors")]
-    public DiagnosticParse SyntaxErrors { get; init; } = DiagnosticParse.UntypedReparse;
+    public DiagnosticParse SyntaxErrors { get; init; } = DiagnosticParse.TypedParse;
 
     /// <summary>
     /// The syntax version to parse with, and whether it overrides a directive the input already has:

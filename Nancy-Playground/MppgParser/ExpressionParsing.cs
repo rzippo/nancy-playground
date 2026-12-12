@@ -20,7 +20,7 @@ public static class ExpressionParsing
         string expression,
         State? state,
         SyntaxVersion syntaxVersion = default,
-        DiagnosticParse diagnostics = DiagnosticParse.UntypedReparse)
+        DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
         var version = syntaxVersion == default ? SyntaxVersion.Latest : syntaxVersion;
         // the entry rule is anchored at EOF, so input left over after the expression is reported
