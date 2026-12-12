@@ -163,12 +163,17 @@ internal static class MppgParsing
     /// what every caller before this parameter existed relied on: interactive mode's already-decided,
     /// per-line session version must not be re-opened by a stray directive.
     /// </param>
+    /// <param name="typedNames">
+    /// True to give each declared name its kind as the parser reads it, which spares prediction its full-context fallbacks on operator chains;
+    /// false for the ordinary token stream, whose syntax errors are the ones reported, see <see cref="Read{T}"/>.
+    /// </param>
     public static MppgParse Create(
         string text,
         ErrorRecovery recovery,
         SyntaxVersion? syntaxVersion = null,
         State? state = null,
-        bool force = true
+        bool force = true,
+        bool typedNames = true
     )
     {
         var errors = new List<SyntaxErrorInfo>();
@@ -187,6 +192,8 @@ internal static class MppgParsing
 
         var tokens = new IndexedLookaheadTokenStream(lexer);
         var parser = new Unipi.MppgParser.Grammar.MppgParser(tokens);
+        if (typedNames)
+            parser.SetTypedNameStream(tokens);
         parser.RemoveErrorListeners();
         parser.AddErrorListener(new DiagnosticParserErrorListener(errors));
         // both strategies record the recovery they report, which is how a missing token is told from an extraneous one
@@ -196,5 +203,31 @@ internal static class MppgParsing
         parser.SeedVariableTypes(state);
 
         return new MppgParse(lexer, tokens, parser, errors);
+    }
+
+    /// <summary>
+    /// Applies <paramref name="read"/> to a parse with typed names and, where that parse reports a syntax error or fails, to an ordinary parse of the same input, whose result it returns.
+    /// </summary>
+    /// <param name="create">Builds a parse with or without typed names.</param>
+    /// <param name="read">Parses and builds the result, throwing or collecting errors as the caller's recovery does.</param>
+    /// <remarks>
+    /// Typed names can change where prediction fails and which error it reports.
+    /// If the typed parse records errors or the callback throws, the ordinary parse supplies the result or exception.
+    /// </remarks>
+    public static T Read<T>(Func<bool, MppgParse> create, Func<MppgParse, T> read)
+    {
+        var typed = create(true);
+        try
+        {
+            var result = read(typed);
+            if (typed.Errors.Count == 0)
+                return result;
+        }
+        catch (Exception)
+        {
+            // the ordinary parse below decides what the input's error is
+        }
+
+        return read(create(false));
     }
 }

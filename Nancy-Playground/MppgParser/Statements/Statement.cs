@@ -58,10 +58,10 @@ public abstract record class Statement
     /// </summary>
     public static Statement FromLine(string line, State? state, SyntaxVersion syntaxVersion)
     {
-        var parse = MppgParsing.Create(line, ErrorRecovery.FirstError, syntaxVersion, state);
-
         // the entry rule is anchored at EOF, so input left over on the line is reported by the parser
-        var entry = parse.ParseOrThrow(static parser => parser.statementEntry());
+        var entry = MppgParsing.Read(
+            typedNames => MppgParsing.Create(line, ErrorRecovery.FirstError, syntaxVersion, state, typedNames: typedNames),
+            static parse => parse.ParseOrThrow(static parser => parser.statementEntry()));
         var context = entry.statementLine().statement();
 
         var visitor = new StatementVisitor();

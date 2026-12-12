@@ -28,8 +28,20 @@ internal static class GrammarSets
     private static IntervalSet StartSetOf(int rule)
     {
         var atn = Unipi.MppgParser.Grammar.MppgParser._ATN;
-        return atn.NextTokens(atn.ruleToStartState[rule]);
+        return new IntervalSet(AsWritten(atn.NextTokens(atn.ruleToStartState[rule]).ToArray()));
     }
+
+    /// <summary>
+    /// <paramref name="types"/>, with NUMBER_VARIABLE and FUNCTION_VARIABLE counted as the IDENTIFIER a reader writes for either.
+    /// </summary>
+    /// <remarks>
+    /// A declared name and an ordinary identifier have the same spelling in the source.
+    /// </remarks>
+    public static int[] AsWritten(IEnumerable<int> types)
+        => types
+            .Select(t => Unipi.MppgParser.Grammar.MppgParser.IsName(t) ? Unipi.MppgParser.Grammar.MppgParser.IDENTIFIER : t)
+            .Distinct()
+            .ToArray();
 
     /// <summary>
     /// The construct <paramref name="expected"/> is the opening of, in words, or null where it is not one of them.

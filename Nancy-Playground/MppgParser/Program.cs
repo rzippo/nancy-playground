@@ -111,17 +111,20 @@ public record class Program
         // from are the same: convert and export write it back out.
         text = MppgParsing.NormalizeLineEndings(text);
 
-        var parse = MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force);
-
-        var builder = new StreamingProgramBuilder(parse, new ProgramSource(text));
-        parse.Parser.AddParseListener(builder);
-        var context = parse.Parser.program();
-        ReportUnusableVersionDirectives(context, text, parse.Errors);
-        var program = builder.Complete(context);
-        return program with
-        {
-            Errors = parse.Errors
-        };
+        return MppgParsing.Read(
+            typedNames => MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force, typedNames: typedNames),
+            parse =>
+            {
+                var builder = new StreamingProgramBuilder(parse, new ProgramSource(text));
+                parse.Parser.AddParseListener(builder);
+                var context = parse.Parser.program();
+                ReportUnusableVersionDirectives(context, text, parse.Errors);
+                var program = builder.Complete(context);
+                return program with
+                {
+                    Errors = parse.Errors
+                };
+            });
     }
 
     /// <summary>
@@ -345,9 +348,9 @@ public record class Program
         }
         else
         {
-            var parse = MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force);
-
-            var programContext = parse.ParseOrThrow(static parser => parser.program());
+            var (parse, programContext) = MppgParsing.Read(
+                typedNames => MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force, typedNames: typedNames),
+                static parse => (parse, parse.ParseOrThrow(static parser => parser.program())));
             MppgBaseVisitor<List<string>> visitor = useNancyExpressions
                 ? new ToNancyExpressionsCodeVisitor(parse.DeclaredSyntaxVersion, cacheSettings)
                 : new ToNancyCodeVisitor(parse.DeclaredSyntaxVersion);
@@ -393,8 +396,9 @@ public record class Program
     {
         if (cacheSettings is not null && !useNancyExpressions)
             throw new ArgumentException("A cache policy requires the Nancy.Expressions target.", nameof(cacheSettings));
-        var parse = MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force);
-        var programContext = parse.ParseOrThrow(static parser => parser.program());
+        var (parse, programContext) = MppgParsing.Read(
+            typedNames => MppgParsing.Create(text, ErrorRecovery.FirstError, syntaxVersion, force: force, typedNames: typedNames),
+            static parse => (parse, parse.ParseOrThrow(static parser => parser.program())));
         var compilationUnit = useNancyExpressions
             ? new ToNancyExpressionsCodeTreeVisitor(parse.DeclaredSyntaxVersion, cacheSettings).ToCompilationUnit(programContext)
             : new ToNancyCodeTreeVisitor(parse.DeclaredSyntaxVersion).ToCompilationUnit(programContext);

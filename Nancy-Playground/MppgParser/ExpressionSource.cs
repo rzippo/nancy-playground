@@ -45,15 +45,20 @@ internal sealed class ExpressionSource
     /// <summary>Reparses the expression with its original name types and restores absolute token and character positions.</summary>
     public Grammar.ExpressionContext Parse()
     {
-        var parse = MppgParsing.Create(source.Slice(start, end), ErrorRecovery.FirstError, version);
-        parse.Parser.SetVariableTypes(variableTypes);
-        parse.Lexer.Line = line;
-        parse.Lexer.Column = column;
-        var entry = parse.ParseOrThrow(parser => parser.expressionEntry());
+        var (parse, entry) = MppgParsing.Read(
+            typedNames =>
+            {
+                var created = MppgParsing.Create(source.Slice(start, end), ErrorRecovery.FirstError, version, typedNames: typedNames);
+                created.Parser.SetVariableTypes(variableTypes);
+                created.Lexer.Line = line;
+                created.Lexer.Column = column;
+                return created;
+            },
+            static parse => (parse, parse.ParseOrThrow(static parser => parser.expressionEntry())));
         var result = entry.expression();
 
         // The local parse has the original line/column; restore absolute character and token indices.
-        foreach (var token in parse.Tokens.GetTokens().OfType<CommonToken>())
+        foreach (var token in (parse.Parser.Names?.Copies ?? []).Concat(parse.Tokens.GetTokens().OfType<CommonToken>()))
         {
             token.Text = token.Text;
             token.StartIndex += start;

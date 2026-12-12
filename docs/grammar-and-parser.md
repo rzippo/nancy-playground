@@ -25,8 +25,11 @@ An assignment, an expression on its own, a `plot` or `plotTikz`, an `assert`, a 
 The assignment is the only one that declares a name, which is why it is also the one that records what kind of value that name holds.
 
 ```antlr
-assignment : name=IDENTIFIER ASSIGN value=expression { DeclareVariable($name.text, $value.ctx); } ;
+assignment : name=(IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) ASSIGN value=expression { DeclareVariable($name.text, $value.ctx); } ;
 ```
+
+Read the assignment target from `context.name`.
+On reassignment the typed stream gives the target the kind it held before the assignment.
 
 The three statements that are not expressions have a shape of their own.
 `plot` and `plotTikz` take function names and options, each option keyed by its name to the kind of value it takes, a string, an interval or a yes or no.

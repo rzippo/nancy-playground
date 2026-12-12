@@ -1,5 +1,7 @@
 grammar Mppg;
 
+tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
+
 @lexer::members {
     // Syntax versioning.
     // Keywords are matched here, before any parser rule is reached. 
@@ -200,6 +202,9 @@ grammar Mppg;
             SetVariableType(pair.Key, pair.Value);
     }
 
+    internal static bool IsName(int type) =>
+        type == IDENTIFIER || type == NUMBER_VARIABLE || type == FUNCTION_VARIABLE;
+
     private bool IsFunctionVariable(string name) =>
         _variableTypes.TryGetValue(name, out var type) && type == VariableType.Function;
 
@@ -251,7 +256,7 @@ grammar Mppg;
     private bool IsFunctionVariableReferenceAt(int lookaheadIndex)
     {
         var token = TokenStream.LT(lookaheadIndex);
-        return token.Type == IDENTIFIER
+        return IsName(token.Type)
             && IsFunctionVariable(token.Text)
             && TokenStream.LT(lookaheadIndex + 1).Text != "(";
     }
@@ -277,7 +282,7 @@ grammar Mppg;
         if (text == "+" || text == "-")
             return IsFunctionOperandStart(lookaheadIndex + 1);
 
-        if (token.Type == IDENTIFIER && IsFunctionVariableReferenceAt(lookaheadIndex))
+        if (IsName(token.Type) && IsFunctionVariableReferenceAt(lookaheadIndex))
             return true;
 
         var typePreservingArgument = TryGetTypePreservingCallArgumentStart(lookaheadIndex);
@@ -285,7 +290,7 @@ grammar Mppg;
             return ExpressionSegmentContainsFunction(typePreservingArgument);
 
         // version-gated keywords can be used as variable names in older versions
-        if (token.Type != IDENTIFIER && FunctionExpressionStarters.Contains(text))
+        if (!IsName(token.Type) && FunctionExpressionStarters.Contains(text))
             return true;
 
         return false;
@@ -296,7 +301,7 @@ grammar Mppg;
     {
         var token = TokenStream.LT(lookaheadIndex);
 
-        return token.Type != IDENTIFIER
+        return !IsName(token.Type)
             && starters.Contains(token.Text)
             && TokenStream.LT(lookaheadIndex + 1).Text == "(";
     }
@@ -368,8 +373,8 @@ grammar Mppg;
     private bool IsNumberProductOperator(IToken token) =>
         token.Text == "*"
         || token.Text == "/"
-        || (token.Type != IDENTIFIER && token.Text == "div")
-        || (token.Type != IDENTIFIER && token.Text == "mod");
+        || (!IsName(token.Type) && token.Text == "div")
+        || (!IsName(token.Type) && token.Text == "mod");
 
     private bool IsNumberEnclosedExpressionStart(int lookaheadIndex)
     {
@@ -392,7 +397,7 @@ grammar Mppg;
         if (IsCallOf(lookaheadIndex, ScalarFunctionStarters))
             return true;
 
-        if (token.Type != IDENTIFIER)
+        if (!IsName(token.Type))
             return false;
 
         return IsNumberVariable(text)
@@ -428,7 +433,7 @@ grammar Mppg;
         if (numberReturningCallEnd > 0)
             return numberReturningCallEnd;
 
-        if (token.Type == IDENTIFIER && IsNumberVariable(text))
+        if (IsName(token.Type) && IsNumberVariable(text))
             return lookaheadIndex + 1;
 
         return -1;
@@ -497,14 +502,14 @@ grammar Mppg;
                 continue;
             }
 
-            if (token.Type == IDENTIFIER && IsFunctionVariableReferenceAt(index))
+            if (IsName(token.Type) && IsFunctionVariableReferenceAt(index))
                 return true;
 
-            if (token.Type != IDENTIFIER && FunctionExpressionStarters.Contains(text))
+            if (!IsName(token.Type) && FunctionExpressionStarters.Contains(text))
                 return true;
 
             // every composition returns a curve, including the one between two scalars
-            if (token.Type != IDENTIFIER && text == "comp")
+            if (!IsName(token.Type) && text == "comp")
                 return true;
 
             if (text == "(")
@@ -544,8 +549,8 @@ grammar Mppg;
         || token.Text == "/"
         || token.Text == "/_"
         || token.Text == "/^"
-        || (token.Type != IDENTIFIER && token.Text == "div")
-        || (token.Type != IDENTIFIER && token.Text == "mod")
+        || (!IsName(token.Type) && token.Text == "div")
+        || (!IsName(token.Type) && token.Text == "mod")
         || IsSumExpressionDelimiter(token);
 
     private int TryGetNumberReturningFunctionCallEnd(int lookaheadIndex)
@@ -554,8 +559,8 @@ grammar Mppg;
         var text = token.Text;
 
         var isNumberReturningFunctionCall =
-            token.Type == IDENTIFIER && IsFunctionVariable(text)
-            || token.Type != IDENTIFIER && NumberReturningFunctionStarters.Contains(text);
+            IsName(token.Type) && IsFunctionVariable(text)
+            || !IsName(token.Type) && NumberReturningFunctionStarters.Contains(text);
 
         if (!isNumberReturningFunctionCall || TokenStream.LT(lookaheadIndex + 1).Text != "(")
             return -1;
@@ -674,7 +679,7 @@ statement
     | directive
     | comment
     | empty;
-assignment : name=IDENTIFIER ASSIGN value=expression { DeclareVariable($name.text, $value.ctx); } ;
+assignment : name=(IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) ASSIGN value=expression { DeclareVariable($name.text, $value.ctx); } ;
 expressionCommand : expression;
 expression : {ExpressionSegmentContainsFunction(1)}? functionExpression | numberExpression;
 comment
@@ -765,7 +770,7 @@ functionEnclosedExpression
     | FLOOR '(' functionExpression ')' #functionFloor
     | CEIL '(' functionExpression ')' #functionCeil
     | functionConstructor #functionConstructorExp
-    | {IsFunctionVariable(CurrentToken.Text)}? IDENTIFIER #functionVariableExp
+    | (FUNCTION_VARIABLE | {IsFunctionVariable(CurrentToken.Text)}? IDENTIFIER) #functionVariableExp
     ;
 
 functionConstructor
@@ -840,7 +845,7 @@ numberEnclosedExpression
     | GCD '(' numberExpression ',' numberExpression ')' #encNumberGcd
     | LCM '(' numberExpression ',' numberExpression ')' #encNumberLcm
     | {!(ExpressionSegmentContainsFunction(2))}? '(' numberExpression ')' #encNumberBrackets
-    | {IsNumberVariable(CurrentToken.Text)}? IDENTIFIER #encNumberVariableExp
+    | (NUMBER_VARIABLE | {IsNumberVariable(CurrentToken.Text)}? IDENTIFIER) #encNumberVariableExp
     | numberLiteral #encNumberLiteralExp
     ;
 
@@ -883,11 +888,11 @@ functionZDeviation : (Z_DEV|Z_DEV_LOWER) '(' functionExpression ',' functionExpr
 plotCommand: 'plot' '(' plotArg (',' plotArg)* ')';
 plotTikzCommand: PLOT_TIKZ '(' plotArg (',' plotArg)* ')';
 plotArg: functionName | plotOption;
-functionName: {IsFunctionVariable(CurrentToken.Text)}? IDENTIFIER;
+functionName: FUNCTION_VARIABLE | {IsFunctionVariable(CurrentToken.Text)}? IDENTIFIER;
 plotOption
-    : {IsPlotStringOption(CurrentToken.Text)}? IDENTIFIER '=' stringExpression
-    | {IsPlotIntervalOption(CurrentToken.Text)}? IDENTIFIER '=' interval
-    | {IsPlotYesNoOption(CurrentToken.Text)}? IDENTIFIER '=' ('"no"'|'"yes"')
+    : {IsPlotStringOption(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) '=' stringExpression
+    | {IsPlotIntervalOption(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) '=' interval
+    | {IsPlotYesNoOption(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) '=' ('"no"'|'"yes"')
     ;
 
 stringExpression
@@ -899,7 +904,7 @@ stringExpression
 // each and they never reach STRING_LITERAL. They are strings everywhere else, so they are named here:
 // without this, out="yes" and title="no" fail to parse.
 stringLiteral: STRING_LITERAL | '"no"' | '"yes"';
-stringVariable: {IsKnownVariable(CurrentToken.Text)}? IDENTIFIER;
+stringVariable: NUMBER_VARIABLE | FUNCTION_VARIABLE | {IsKnownVariable(CurrentToken.Text)}? IDENTIFIER;
 
 // A bound takes the full scalar expression grammar, not just a literal, as every numeric position does.
 interval: '[' expression ',' expression ']';
@@ -925,15 +930,15 @@ assertionOperator
     | '>='
     ;
 // 'is' and 'not' are contextual keywords too, matched by text like propertyName below.
-isKeyword: {IsIsKeyword(CurrentToken.Text)}? IDENTIFIER;
-notKeyword: {IsNotKeyword(CurrentToken.Text)}? IDENTIFIER;
+isKeyword: {IsIsKeyword(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE);
+notKeyword: {IsNotKeyword(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE);
 // A property is a contextual keyword, like a plotArg option name: it must stay usable as a variable
 // name outside this position, so it is never a reserved token, only recognised here by its text.
 propertyName
-    : {Unipi.Nancy.Playground.MppgParser.AssertProperties.IsPropertyName(CurrentToken.Text)}? IDENTIFIER
+    : {Unipi.Nancy.Playground.MppgParser.AssertProperties.IsPropertyName(CurrentToken.Text)}? (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE)
     // 'zero' is also the constant-zero curve constructor, so it never lexes as IDENTIFIER: matched here directly.
     | 'zero'
     ;
 
 printExpressionCommand
-    : PRINT_EXPRESSION '(' IDENTIFIER ')';
+    : PRINT_EXPRESSION '(' (IDENTIFIER|NUMBER_VARIABLE|FUNCTION_VARIABLE) ')';

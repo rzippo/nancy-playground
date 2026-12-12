@@ -340,7 +340,7 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
                 TokenAround(parser, offendingSymbol, -1),
                 TokenAround(parser, offendingSymbol, +1)),
             Rule: rule,
-            Expected: new ExpectedTokens(GetExpectedTokenNames(parser) ?? [], parser.GetExpectedTokens().ToArray()),
+            Expected: ExpectedTokensOf(parser),
             Exception: e?.GetType(),
             DeclaredVariables: parser is Unipi.MppgParser.Grammar.MppgParser mppgParser
                 ? mppgParser.DiagnosticTypes
@@ -418,17 +418,20 @@ public sealed class DiagnosticParserErrorListener : BaseErrorListener
         return stack;
     }
 
-    private static IReadOnlyList<string> GetExpectedTokenNames(Parser parser)
+    /// <summary>
+    /// The tokens <paramref name="parser"/> would have accepted, a name of either declared kind counted as an IDENTIFIER.
+    /// </summary>
+    private static ExpectedTokens ExpectedTokensOf(Parser parser)
     {
         var vocab = parser.Vocabulary;
-        var set = parser.GetExpectedTokens(); // IntervalSet
+        var types = GrammarSets.AsWritten(parser.GetExpectedTokens().ToArray());
 
         var names = new List<string>();
-        foreach (var t in set.ToArray())
+        foreach (var t in types)
         {
             // Prefer literal name (e.g. "')'"), then symbolic (e.g. IDENT), else number
             names.Add(vocab.GetLiteralName(t) ?? vocab.GetSymbolicName(t) ?? t.ToString());
         }
-        return names;
+        return new ExpectedTokens(names, types);
     }
 }
