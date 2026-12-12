@@ -43,13 +43,24 @@ internal class PureConstantCurve : Curve
                         DefaultPeriodLength, value),
                 });
         }
-        else
+        else if (value.IsPlusInfinite)
         {
             return new Sequence(
                 new Element[]
                 {
                     Point.PlusInfinite(0),
                     Segment.PlusInfinite(
+                        0,
+                        DefaultPeriodLength)
+                });
+        }
+        else
+        {
+            return new Sequence(
+                new Element[]
+                {
+                    Point.MinusInfinite(0),
+                    Segment.MinusInfinite(
                         0,
                         DefaultPeriodLength)
                 });
