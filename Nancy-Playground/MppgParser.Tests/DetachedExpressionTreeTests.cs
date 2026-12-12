@@ -135,7 +135,7 @@ public class DetachedExpressionTreeTests
     {
         var original = ParseExpression(source);
         var expectedText = original.GetText();
-        var expected = Fingerprint(original).ToArray();
+        var expected = TreeFacts.Fingerprint(original).ToArray();
         var originalContexts = Contexts(original).ToArray();
         var saved = new Expression(original);
         var reconstructed = saved.ExpressionContext!;
@@ -144,7 +144,7 @@ public class DetachedExpressionTreeTests
         foreach (var (before, after) in originalContexts.Zip(Contexts(reconstructed)))
             Assert.Same(before, after);
         Assert.Null(reconstructed.Parent);
-        Assert.Equal(expected, Fingerprint(reconstructed));
+        Assert.Equal(expected, TreeFacts.Fingerprint(reconstructed));
         Assert.Equal(expectedText, reconstructed.GetText());
         AssertDetachedTokens(reconstructed);
     }
@@ -190,27 +190,6 @@ public class DetachedExpressionTreeTests
             for (var i = node.ChildCount - 1; i >= 0; i--) nodes.Push(node.GetChild(i));
         }
     }
-
-    private static IEnumerable<string> Fingerprint(IParseTree root)
-    {
-        var nodes = new Stack<IParseTree>();
-        nodes.Push(root);
-        while (nodes.TryPop(out var node))
-        {
-            if (node is ITerminalNode terminal)
-                yield return Token(terminal.Symbol);
-            else if (node is ParserRuleContext context)
-            {
-                yield return $"{context.GetType().Name}:{context.ChildCount}:{context.invokingState}:{Token(context.Start)}:{Token(context.Stop)}";
-                foreach (var field in context.GetType().GetFields().Where(field => field.FieldType == typeof(IToken)))
-                    yield return field.Name + ":" + Token(field.GetValue(context) as IToken);
-            }
-            for (var i = node.ChildCount - 1; i >= 0; i--) nodes.Push(node.GetChild(i));
-        }
-    }
-
-    private static string Token(IToken? token) => token is null ? "null"
-        : $"{token.Text}:{token.Type}:{token.Line}:{token.Column}:{token.Channel}:{token.StartIndex}:{token.StopIndex}:{token.TokenIndex}";
 
     /// <summary>Pairs assignment evaluation modes with their expected failure lines.</summary>
     public static TheoryData<bool, int> ExecutionLines => new()
