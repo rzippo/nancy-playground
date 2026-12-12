@@ -14,8 +14,31 @@ public class ErrorMatcherTests
     /// </summary>
     public static TheoryData<string> Corpus =>
     [
+        "f := bucket(1, 2)\ng := f comp ]",
+        "f := bucket(1, 2)\nh := bucket(1, 2)\nh2 := f /\\ /\\ h",
+        "f := ratency(1, 3)\ng := f\nassert ( f * = g )",
+        "1 x := 2",
+        "x = := 3",
+        "1 x := right - ext(f)",
+        "#!syntax version 1.2\n1 floor := 2",
+        "assert(1 = 2 + )",
+        "x := pow(2, 1 + )",
+        "x := 1 div )",
+        "x := 1 mod )",
+        "y + := 3",
+        "f := bucket(1, 2)\n2 * g := f",
+        "x := 1\ny x := 3",
+        "h := bucket(1, 2)\ng := h comp f ( h + 1 )",
+        "h := bucket(1, 2)\nf ( h + 1 ) * ( h - 1 )",
+        "f + x comp g",
+        "f + 1",
         "f := ratency(1, 2)\ny := vShift(star(bucket(-1 f(0.5))), 1)",
         "f := ratency(1, 2)\nx := 3\nplot(f, xlim = [1, star(+Infinity f(x -))])",
+        // something written before the ':=' of an assignment besides the name it assigns to
+        "( f := affine(7/4, 2)",
+        "n := 0\nn ( := 1",
+        // an operator followed by a token that cannot begin its operand
+        "x := 1 + )",
         // a name that was never declared, in the places an expression can stand
         "g := f + 1",
         "g := f(2)",

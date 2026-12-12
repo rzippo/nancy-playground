@@ -30,11 +30,46 @@ public class UntypedReparseSyntaxErrorMessagesTests
     [InlineData("f")]
     [InlineData("assert( f = 1 )")]
     [InlineData("g := 1 + f")]
+    // and where the name opens an expression written as a statement of its own
+    [InlineData("f + 1")]
+    [InlineData("f + x comp g")]
+    // and where the parser reads past the name before finding that nothing fits
+    [InlineData("h := bucket(1, 2)\nf ( h + 1 ) * ( h - 1 )")]
+    [InlineData("h := bucket(1, 2)\ng := h comp f ( h + 1 )")]
     public void UnknownVariableIsNamed(string programText)
     {
         var error = FirstError(programText);
 
         Assert.Equal("'f' is not a declared variable", error.Message);
+        if (programText.EndsWith("f ( h + 1 ) * ( h - 1 )", StringComparison.Ordinal))
+            Assert.Equal(0, error.Column);
+        else if (programText.EndsWith("g := h comp f ( h + 1 )", StringComparison.Ordinal))
+            Assert.Equal(12, error.Column);
+    }
+
+    /// <summary>
+    /// An assignment opens its line with the name it assigns to and the <c>:=</c> after it, so what else stands before the <c>:=</c> is the mistake, and the name is not an unknown variable.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TypedParseSyntaxErrorMessagesTests.AssignmentCases), MemberType = typeof(TypedParseSyntaxErrorMessagesTests))]
+    public void WhatStandsBeforeAnAssignmentIsNamed(string programText, string expected, int column)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
+        Assert.Equal(column, error.Column);
+    }
+
+    /// <summary>
+    /// The message names the operator when the next token cannot start an expression.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TypedParseSyntaxErrorMessagesTests.OperandCases), MemberType = typeof(TypedParseSyntaxErrorMessagesTests))]
+    public void AnOperatorWithoutItsOperandIsNamed(string programText, string expected)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
     }
 
     [Fact]

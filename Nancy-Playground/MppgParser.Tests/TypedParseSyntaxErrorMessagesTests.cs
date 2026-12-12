@@ -35,6 +35,12 @@ public class TypedParseSyntaxErrorMessagesTests
         "f",
         "assert( f = 1 )",
         "g := 1 + f",
+        // and where the name opens an expression written as a statement of its own
+        "f + 1",
+        "f + x comp g",
+        // and where the parser reads past the name before finding that nothing fits
+        "h := bucket(1, 2)\nf ( h + 1 ) * ( h - 1 )",
+        "h := bucket(1, 2)\ng := h comp f ( h + 1 )",
     };
 
     [Theory]
@@ -44,6 +50,62 @@ public class TypedParseSyntaxErrorMessagesTests
         var error = FirstError(programText);
 
         Assert.Equal("'f' is not a declared variable", error.Message);
+        if (programText.EndsWith("f ( h + 1 ) * ( h - 1 )", StringComparison.Ordinal))
+            Assert.Equal(0, error.Column);
+        else if (programText.EndsWith("g := h comp f ( h + 1 )", StringComparison.Ordinal))
+            Assert.Equal(12, error.Column);
+    }
+
+    /// <summary>Cases for <see cref="WhatStandsBeforeAnAssignmentIsNamed"/>.</summary>
+    public static TheoryData<string, string, int> AssignmentCases => new()
+    {
+        { "( f := affine(7/4, 2)", "unexpected '(' before the assignment to 'f'", 0 },
+        { "x := 1\ny x := 3", "unexpected 'y' before the assignment to 'x'", 0 },
+        { "f := bucket(1, 2)\n2 * g := f", "unexpected '2' before the assignment to 'g'", 0 },
+        { "n := 0\nn ( := 1", "unexpected '(' between 'n' and ':='", 2 },
+        { "y + := 3", "unexpected '+' between 'y' and ':='", 2 },
+        { "#!syntax version 1.2\n1 floor := 2", "unexpected '1' before the assignment to 'floor'", 0 },
+        { "x = := 3", "unexpected '=' between 'x' and ':='", 2 },
+        { "1 x := right - ext(f)", "unexpected '1' before the assignment to 'x'", 0 },
+        { "1 x := 2", "unexpected '1' before the assignment to 'x'", 0 },
+    };
+
+    /// <summary>
+    /// An assignment opens its line with the name it assigns to and the <c>:=</c> after it, so what else stands before the <c>:=</c> is the mistake, and the name is not an unknown variable.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AssignmentCases))]
+    public void WhatStandsBeforeAnAssignmentIsNamed(string programText, string expected, int column)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
+        Assert.Equal(column, error.Column);
+    }
+
+    /// <summary>Cases for <see cref="AnOperatorWithoutItsOperandIsNamed"/>.</summary>
+    public static TheoryData<string, string> OperandCases => new()
+    {
+        { "f := ratency(1, 3)\ng := f\nassert ( f * = g )", "unexpected '=', an expression was expected after '*'" },
+        { "f := bucket(1, 2)\nh := bucket(1, 2)\nh2 := f /\\ /\\ h", "unexpected '/\\', an expression was expected after '/\\'" },
+        { "x := pow(2, 1 + )", "unexpected ')', an expression was expected after '+'" },
+        { "assert(1 = 2 + )", "unexpected ')', an expression was expected after '+'" },
+        { "x := 1 div )", "unexpected ')', an expression was expected after 'div'" },
+        { "x := 1 mod )", "unexpected ')', an expression was expected after 'mod'" },
+        { "x := 1 + )", "unexpected ')', an expression was expected after '+'" },
+        { "f := bucket(1, 2)\ng := f comp ]", "unexpected ']', an expression was expected after 'comp'" },
+    };
+
+    /// <summary>
+    /// The message names the operator when the next token cannot start an expression.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(OperandCases))]
+    public void AnOperatorWithoutItsOperandIsNamed(string programText, string expected)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
     }
 
     [Fact]
@@ -172,6 +234,23 @@ public class TypedParseSyntaxErrorMessagesTests
                 + $"declare '#!syntax version {introducedIn}', or later, before any other statement.",
             error.Hint);
         Assert.Equal(column, error.Column);
+    }
+
+    /// <summary>
+    /// A name the program declares is its own, whatever it spells, so the error is about the use and not about the version.
+    /// </summary>
+    [Fact]
+    public void NameDeclaredUnderAnOlderVersionIsNotClaimed()
+    {
+        var error = FirstError("#!syntax version 1.2\nfloor := 3\nx := floor(2)");
+
+        Assert.NotEqual("operation of a later syntax version", error.RewrittenBy);
+        Assert.Equal("'floor' is a number, and only a function can be sampled", error.Message);
+        var raw = Assert.IsType<ParserError>(error.Source).Tokens.Offending!;
+        Assert.Equal("(", raw.Text);
+        Assert.Equal(raw.Text, error.OffendingText);
+        Assert.Equal(raw.Type, error.OffendingTokenType);
+        Assert.Equal(5, error.Column);
     }
 
     /// <summary>
@@ -588,6 +667,8 @@ public class TypedParseSyntaxErrorMessagesTests
         { "f := bucket(2, 5)\nassert(f)", "'assert' takes a comparison between two expressions, or a property check with 'is'" },
         { "f := bucket(2, 5)\nassert(f is)", "'assert' takes a comparison between two expressions, or a property check with 'is'" },
         { "x := 1\nplot(x)", "'x' is a number, and 'plot' takes functions" },
+        { "x := 1\ny := x(3)", "'x' is a number, and only a function can be sampled" },
+        { "x := 1\ny := 2 + x (3)", "'x' is a number, and only a function can be sampled" },
         { "f := bucket(2, 5)\n)", "a statement cannot start with ')'" },
         { "f := bucket(2, 5)\nplot(f, out=)", "'out' needs a value" },
         { "f := bucket(2, 5)\ng := f(3, 4)", "'f' is sampled at one point, so it takes one argument" },
