@@ -493,7 +493,17 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
                 return false;
 
             if (depth == 0 && isDelimiter(token))
-                return false;
+            {
+                if (text != "+" && text != "-")
+                    return false;
+                if (index != startIndex)
+                {
+                    var previous = TokenStream.LT(index - 1);
+                    if (!SignPrecursors.Contains(previous.Text) &&
+                        (IsName(previous.Type) || previous.Text is not ("comp" or "div" or "mod")))
+                        return false;
+                }
+            }
 
             var numberReturningCallEnd = TryGetNumberReturningFunctionCallEnd(index);
             if (numberReturningCallEnd > 0)
@@ -523,6 +533,12 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
             }
         }
     }
+
+    // The tokens after which an operand starts, rather than ends.
+    private static readonly HashSet<string> SignPrecursors = new()
+    {
+        "(", ",", "+", "-", "*", "/", "/\\", "\\/", "*_", "*^", "/_", "/^", "=", "!=", "<", "<=", ">", ">=",
+    };
 
     private bool IsExpressionDelimiter(IToken token) =>
         token.Text == ","
