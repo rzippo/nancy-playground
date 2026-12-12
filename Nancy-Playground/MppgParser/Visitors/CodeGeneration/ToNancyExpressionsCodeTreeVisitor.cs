@@ -345,25 +345,12 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
     public override GeneratedCode VisitFunctionName(Unipi.MppgParser.Grammar.MppgParser.FunctionNameContext context) =>
         GeneratedCode.Expression(IdentifierName(context.GetChild(0).GetText()));
 
-    public override GeneratedCode VisitFunctionValueAt(Unipi.MppgParser.Grammar.MppgParser.FunctionValueAtContext context)
+    /// <summary>Generates a call for the curve's value or one-sided limit at the given time.</summary>
+    public override GeneratedCode VisitFunctionSample(Unipi.MppgParser.Grammar.MppgParser.FunctionSampleContext context)
     {
-        var curve = context.GetChild(0).Accept(this).SingleExpression();
-        var time = context.GetChild(2).Accept(this).SingleExpression();
-        return GeneratedCode.Expression(CallMember(curve, "ValueAt", time));
-    }
-
-    public override GeneratedCode VisitFunctionLeftLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionLeftLimitAtContext context)
-    {
-        var curve = context.GetChild(0).Accept(this).SingleExpression();
-        var time = context.GetChild(2).Accept(this).SingleExpression();
-        return GeneratedCode.Expression(CallMember(curve, "LeftLimitAt", time));
-    }
-
-    public override GeneratedCode VisitFunctionRightLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionRightLimitAtContext context)
-    {
-        var curve = context.GetChild(0).Accept(this).SingleExpression();
-        var time = context.GetChild(2).Accept(this).SingleExpression();
-        return GeneratedCode.Expression(CallMember(curve, "RightLimitAt", time));
+        var curve = context.functionName().Accept(this).SingleExpression();
+        var time = context.numberExpression().Accept(this).SingleExpression();
+        return GeneratedCode.Expression(CallMember(curve, context.MethodName, time));
     }
 
     public override GeneratedCode VisitFunctionHorizontalDeviation(Unipi.MppgParser.Grammar.MppgParser.FunctionHorizontalDeviationContext context) =>

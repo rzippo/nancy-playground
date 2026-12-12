@@ -4,79 +4,20 @@ namespace Unipi.Nancy.Playground.MppgParser.Visitors;
 
 public partial class ExpressionVisitor
 {
-    /// <summary>
-    /// Builds the expression of a curve sampled at a point, as in f(3).
-    /// </summary>
-    public override IExpression VisitFunctionValueAt(Unipi.MppgParser.Grammar.MppgParser.FunctionValueAtContext context)
+    /// <summary>Builds a sample at a point or its one-sided limit.</summary>
+    public override IExpression VisitFunctionSample(Unipi.MppgParser.Grammar.MppgParser.FunctionSampleContext context)
     {
-        if (context.ChildCount != 4)
-            throw new Exception("Expected 4 child expression");
-
-        var functionNameContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.FunctionNameContext>(0);
-        var functionName = functionNameContext.GetText();
-        var curveExpr = State.GetFunctionVariable(functionName);
-
-        var timeExpression = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext>(0);
-        var iRE = timeExpression.Accept(this);
-        if (iRE is RationalExpression re)
-        {
-            var valueAtExpr = curveExpr.ValueAt(re);
-            return valueAtExpr;
-        }
-        else
-        {
+        var curve = State.GetFunctionVariable(context.functionName().GetText());
+        if (context.numberExpression().Accept(this) is not RationalExpression time)
             throw new Exception($"Invalid expression \"{context.GetJoinedText()}\"");
-        }
-    }
 
-    /// <summary>
-    /// Builds the expression of the left limit of a curve at a point.
-    /// </summary>
-    public override IExpression VisitFunctionLeftLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionLeftLimitAtContext context)
-    {
-        // if (context.ChildCount != 5)
-        //     throw new Exception("Expected 5 child expression");
-
-        var functionNameContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.FunctionNameContext>(0);
-        var functionName = functionNameContext.GetText();
-        var curveExpr = State.GetFunctionVariable(functionName);
-
-        var timeExpression = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext>(0);
-        var iRE = timeExpression.Accept(this);
-        if (iRE is RationalExpression re)
+        return context.side?.Type switch
         {
-            var valueAtExpr = curveExpr.LeftLimitAt(re);
-            return valueAtExpr;
-        }
-        else
-        {
-            throw new Exception($"Invalid expression \"{context.GetJoinedText()}\"");
-        }
-    }
-
-    /// <summary>
-    /// Builds the expression of the right limit of a curve at a point.
-    /// </summary>
-    public override IExpression VisitFunctionRightLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionRightLimitAtContext context)
-    {
-        // if (context.ChildCount != 5)
-        //     throw new Exception("Expected 5 child expression");
-
-        var functionNameContext = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.FunctionNameContext>(0);
-        var functionName = functionNameContext.GetText();
-        var curveExpr = State.GetFunctionVariable(functionName);
-
-        var timeExpression = context.GetChild<Unipi.MppgParser.Grammar.MppgParser.NumberExpressionContext>(0);
-        var iRE = timeExpression.Accept(this);
-        if (iRE is RationalExpression re)
-        {
-            var valueAtExpr = curveExpr.RightLimitAt(re);
-            return valueAtExpr;
-        }
-        else
-        {
-            throw new Exception($"Invalid expression \"{context.GetJoinedText()}\"");
-        }
+            null => curve.ValueAt(time),
+            Unipi.MppgParser.Grammar.MppgParser.MINUS => curve.LeftLimitAt(time),
+            Unipi.MppgParser.Grammar.MppgParser.PLUS => curve.RightLimitAt(time),
+            _ => throw new InvalidOperationException("Unknown sample side")
+        };
     }
 
     /// <summary>

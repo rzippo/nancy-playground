@@ -1013,28 +1013,12 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
 
     #region Number-returning function operators
 
-    public override List<string> VisitFunctionValueAt(Unipi.MppgParser.Grammar.MppgParser.FunctionValueAtContext context)
+    /// <summary>Generates a call for the curve's value or one-sided limit at the given time.</summary>
+    public override List<string> VisitFunctionSample(Unipi.MppgParser.Grammar.MppgParser.FunctionSampleContext context)
     {
-        var curve = context.GetChild(0).Accept(this).Single();
-        var time = context.GetChild(2).Accept(this).Single();
-
-        return [$"{curve}.ValueAt({time})"];
-    }
-
-    public override List<string> VisitFunctionLeftLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionLeftLimitAtContext context)
-    {
-        var curve = context.GetChild(0).Accept(this).Single();
-        var time = context.GetChild(2).Accept(this).Single();
-
-        return [$"{curve}.LeftLimitAt({time})"];
-    }
-
-    public override List<string> VisitFunctionRightLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionRightLimitAtContext context)
-    {
-        var curve = context.GetChild(0).Accept(this).Single();
-        var time = context.GetChild(2).Accept(this).Single();
-
-        return [$"{curve}.RightLimitAt({time})"];
+        var curve = context.functionName().Accept(this).Single();
+        var time = context.numberExpression().Accept(this).Single();
+        return [$"{curve}.{context.MethodName}({time})"];
     }
 
     public override List<string> VisitFunctionHorizontalDeviation(Unipi.MppgParser.Grammar.MppgParser.FunctionHorizontalDeviationContext context)

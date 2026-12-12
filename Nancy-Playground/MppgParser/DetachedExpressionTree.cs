@@ -41,6 +41,10 @@ internal static class DetachedExpressionTree
                     case Grammar.NumberProductMulDivContext product:
                         product.op = Copy(product.op);
                         break;
+                    case Grammar.FunctionSampleContext sample:
+                        sample.tilde = Copy(sample.tilde);
+                        sample.side = Copy(sample.side);
+                        break;
                 }
                 for (var i = 0; i < context.ChildCount; i++)
                     if (context.GetChild(i) is ITerminalNode terminal)

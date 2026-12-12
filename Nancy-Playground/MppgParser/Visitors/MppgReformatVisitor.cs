@@ -399,9 +399,10 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
     public override string? VisitFunctionCeil(Unipi.MppgParser.Grammar.MppgParser.FunctionCeilContext context) => RenderCall(context);
 
     /// <summary>
-    /// Writes a sampling, as in f(3).
+    /// Writes a sample or a one-sided limit, as in f(3), f(3-) and f(3~+).
     /// </summary>
-    public override string? VisitFunctionValueAt(Unipi.MppgParser.Grammar.MppgParser.FunctionValueAtContext context) => RenderCall(context);
+    public override string? VisitFunctionSample(Unipi.MppgParser.Grammar.MppgParser.FunctionSampleContext context) =>
+        $"{context.functionName().GetText()}({Render(context.numberExpression())}{context.tilde?.Text}{context.side?.Text})";
 
     /// <summary>
     /// Writes a <c>hDev</c> call.
@@ -447,30 +448,6 @@ public class MppgReformatVisitor : MppgBaseVisitor<string?>
     /// Writes a <c>lcm</c> call.
     /// </summary>
     public override string? VisitEncNumberLcm(Unipi.MppgParser.Grammar.MppgParser.EncNumberLcmContext context) => RenderCall(context);
-
-    /// <summary>
-    /// Writes a left limit.
-    /// </summary>
-    public override string? VisitFunctionLeftLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionLeftLimitAtContext context)
-    {
-        var name = context.functionName().GetText();
-        var arg = Render(context.numberExpression());
-        var tilde = context.ChildCount == 6 ? "~" : "";
-
-        return $"{name}({arg}{tilde}-)";
-    }
-
-    /// <summary>
-    /// Writes a right limit.
-    /// </summary>
-    public override string? VisitFunctionRightLimitAt(Unipi.MppgParser.Grammar.MppgParser.FunctionRightLimitAtContext context)
-    {
-        var name = context.functionName().GetText();
-        var arg = Render(context.numberExpression());
-        var tilde = context.ChildCount == 6 ? "~" : "";
-
-        return $"{name}({arg}{tilde}+)";
-    }
 
     /// <summary>
     /// Writes a <c>uaf</c> call, i.e. the sequence it is given.

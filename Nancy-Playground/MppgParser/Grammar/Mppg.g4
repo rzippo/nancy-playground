@@ -250,9 +250,6 @@ tokens { NUMBER_VARIABLE, FUNCTION_VARIABLE }
 
     private bool IsNotKeyword(string name) => name == "not";
 
-    private bool IsFunctionSampleStart() =>
-            IsFunctionVariable(CurrentToken.Text) && TokenStream.LT(2).Text == "(";
-
     private bool IsFunctionVariableReferenceAt(int lookaheadIndex)
     {
         var token = TokenStream.LT(lookaheadIndex);
@@ -849,15 +846,13 @@ numberLiteral: (PLUS|MINUS)? NUMBER_ABS_LITERAL;
 
 // Number-returning function operations
 numberReturningfunctionOperation
-    : functionValueAt
-    | functionLeftLimitAt
-    | functionRightLimitAt
+    : functionSample
     | functionHorizontalDeviation
     | functionVerticalDeviation
     | functionZDeviation;
-functionValueAt: {IsFunctionSampleStart()}? functionName '(' numberExpression ')';
-functionLeftLimitAt: {IsFunctionSampleStart()}? functionName '(' numberExpression '~'? MINUS ')';
-functionRightLimitAt: {IsFunctionSampleStart()}? functionName '(' numberExpression '~'? PLUS ')';
+functionSample
+    : {IsFunctionVariable(CurrentToken.Text) && TokenStream.LT(2).Text == "("}? functionName '(' numberExpression (tilde='~'? side=(MINUS|PLUS))? ')'
+    ;
 functionHorizontalDeviation : ('hDev'|'hdev') '(' functionExpression ',' functionExpression ')';
 functionVerticalDeviation : ('vDev'|'vdev') '(' functionExpression ',' functionExpression ')';
 functionZDeviation : (Z_DEV|Z_DEV_LOWER) '(' functionExpression ',' functionExpression ')';
