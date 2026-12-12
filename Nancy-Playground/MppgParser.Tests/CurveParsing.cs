@@ -272,6 +272,7 @@ public class CurveParsing
         new List<(string mppg, Curve expected)>
         {
             ("f + -g", BucketFunction().Addition(ServiceCurve().Negate())),
+            ("1 + 2 * f + g", BucketFunction().Scale(new Rational(2)).VerticalShift(new Rational(1)).Addition(ServiceCurve())),
             ("f * 5", BucketFunction().Scale(new Rational(5))),
             ("5 * f", BucketFunction().Scale(new Rational(5))),
             ("f / 5", BucketFunction().Scale(new Rational(1, 5))),

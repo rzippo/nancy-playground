@@ -111,6 +111,21 @@ public class SemanticPredicateParsing
             "f - x - -g",
             "f + -x * g",
             "f + y * -g + x",
+            // a scalar times a curve is a curve operand of the sum around it: x + (y * f) + g
+            "x + y * f + g",
+            "1 + 2 * f + g",
+            "x - y * f - g",
+            "x \\/ y * f /\\ g",
+            "x + y * f /\\ g",
+            "x + 2 / y * f + g",
+            "x + y * f * 2 + g",
+            "x + y * (f) + g",
+            "(x + y * f + g)",
+            "x + - y * f + g",
+            "x + y * -f + g",
+            "x + y * f + 2 * g",
+            "f(x) + y * f + g",
+            "x + y comp f + g",
         }.ToXUnitTestCases();
 
     [Theory]
