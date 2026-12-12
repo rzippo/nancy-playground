@@ -49,7 +49,7 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
     /// <summary>
     /// The options of the <c>interactive</c> command.
     /// </summary>
-    public sealed class Settings : CommonExecutionSettings
+    public sealed class Settings : EvaluationCommandSettings
     {
         /// <summary>
         /// The directory a relative path is resolved against, for the files the session writes.
@@ -93,7 +93,11 @@ public partial class InteractiveCommand : Command<InteractiveCommand.Settings>
         // forced session that is !export-ed or !save-d writes its own directive back, self-documenting.
         ProgramContext NewProgramContext()
         {
-            var context = new ProgramContext { SyntaxVersion = syntaxVersion };
+            var context = new ProgramContext
+            {
+                SyntaxVersion = syntaxVersion,
+                State = new() { CacheSettings = settings.ToCacheSettings() }
+            };
             if (forceSyntaxVersion)
                 context.SyntaxVersionDirectiveApplied = true;
             return context;

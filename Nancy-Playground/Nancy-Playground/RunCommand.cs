@@ -34,7 +34,7 @@ public class RunCommand : Command<RunCommand.Settings>
     /// <summary>
     /// The options of the <c>run</c> command.
     /// </summary>
-    public sealed class Settings : CommonExecutionSettings
+    public sealed class Settings : EvaluationCommandSettings
     {
         /// <summary>
         /// The program to run.
@@ -123,7 +123,10 @@ public class RunCommand : Command<RunCommand.Settings>
 
         var parsingStopwatch = Stopwatch.StartNew();
         var programText = File.ReadAllText(mppgFile.FullName, Encoding.UTF8);
-        var program = MppgParser.Program.FromText(programText, syntaxVersion, forceSyntaxVersion);
+        var program = MppgParser.Program.FromText(programText, syntaxVersion, forceSyntaxVersion) with
+        {
+            ProgramContext = new() { State = new() { CacheSettings = settings.ToCacheSettings() } }
+        };
         parsingStopwatch.Stop();
 
         if (settings.Verbose)

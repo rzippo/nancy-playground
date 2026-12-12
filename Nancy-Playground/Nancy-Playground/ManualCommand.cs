@@ -40,6 +40,14 @@ public class ManualCommand : Command<ManualCommand.Settings>
     }
 
     /// <summary>
+    /// Rejects cache policies on commands that do not evaluate statements.
+    /// </summary>
+    protected override ValidationResult Validate(CommandContext context, Settings settings)
+        => context.Remaining.Parsed.Contains("--cache")
+            ? ValidationResult.Error("The --cache option applies to evaluation or conversion with --use-expressions.")
+            : base.Validate(context, settings);
+
+    /// <summary>
     /// Prints the manual, returning the exit code of the command.
     /// </summary>
     protected override int Execute(CommandContext context, Settings settings, CancellationToken cancellationToken)

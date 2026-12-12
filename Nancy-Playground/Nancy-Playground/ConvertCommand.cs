@@ -48,6 +48,13 @@ public class ConvertCommand : Command<ConvertCommand.Settings>
         public bool UseNancyExpressions { get; init; } = false;
 
         /// <summary>
+        /// The cache policy to emit for Nancy.Expressions evaluations, or null to use their own settings.
+        /// </summary>
+        [Description("Cache policy for generated Nancy.Expressions evaluations: KeepAll or ClearIntermediates. Requires --use-expressions. Omit to use expression defaults.")]
+        [CommandOption("--cache")]
+        public CacheMode? CacheMode { get; init; }
+
+        /// <summary>
         /// True to generate code through the legacy string-based visitors, instead of the Roslyn syntax-tree generator.
         /// </summary>
         [Description("If true, the Nancy program will be generated through the legacy string-based visitors, instead of the Roslyn syntax-tree generator.")]
@@ -69,6 +76,14 @@ public class ConvertCommand : Command<ConvertCommand.Settings>
     {
         Console = console;
     }
+
+    /// <summary>
+    /// Rejects expression-cache policies for the plain Nancy target.
+    /// </summary>
+    protected override ValidationResult Validate(CommandContext context, Settings settings)
+        => settings.CacheMode is not null && !settings.UseNancyExpressions
+            ? ValidationResult.Error("The --cache option requires --use-expressions when converting.")
+            : base.Validate(context, settings);
 
     /// <summary>
     /// Converts the program and writes it out, returning the exit code of the command.
@@ -126,7 +141,8 @@ public class ConvertCommand : Command<ConvertCommand.Settings>
                 settings.UseNancyExpressions,
                 useCodeTrees: !settings.LegacyStringConversion,
                 syntaxVersion,
-                forceSyntaxVersion);
+                forceSyntaxVersion,
+                settings.CacheMode?.ToCacheSettings());
         }
         catch (SyntaxErrorException ex) when (ex.Error is { } error)
         {
