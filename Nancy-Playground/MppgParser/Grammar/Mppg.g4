@@ -639,7 +639,7 @@ IDENTIFIER : [a-zA-Z_][a-zA-Z_0-9]*;
 // '>' opens a comment only where it opens a line, since it is otherwise the assertion comparison operator.
 // The body is consumed whole, to the end of the line, as INLINABLE_COMMENT's is.
 // A lone '>' still lexes as the assertion operator, which the comment rule accepts on its own.
-GT_LINE_COMMENT: {IsAtStartOfLine()}? '>' ~[\r\n]*;
+GT_LINE_COMMENT: '>' {IsAtStartOfLine()}? ~[\r\n]*;
 
 // Parser rules
 
