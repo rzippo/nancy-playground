@@ -19,10 +19,11 @@ internal sealed class WrongKindOfVariableMatcher : IErrorMatcher<ParserError>
     public RewrittenMessage Write(ParserError error)
     {
         var name = error.Tokens.Offending!.Text;
-        var kind = KindOf(error) == Unipi.MppgParser.Grammar.MppgParser.VariableType.Number ? "a number" : "a function";
+        if (KindOf(error) == Unipi.MppgParser.Grammar.MppgParser.VariableType.Function)
+            return new($"'{name}' is a function, which cannot stand here");
 
         if (error.Tokens.Next?.Text == "(")
-            return new($"'{name}' is {kind}, and only a function can be sampled");
+            return new($"'{name}' is a number, and only a function can be sampled");
 
         // the command it was given to says what it takes, where the rule stack names one
         var command = error.Rule.IsInside("plotTikzCommand") ? "plotTikz"
@@ -30,8 +31,8 @@ internal sealed class WrongKindOfVariableMatcher : IErrorMatcher<ParserError>
             : null;
 
         return command is null
-            ? new($"'{name}' is {kind}, which cannot stand here")
-            : new($"'{name}' is {kind}, and '{command}' takes functions");
+            ? new($"'{name}' is a number, which cannot stand here")
+            : new($"'{name}' is a number, and '{command}' takes functions");
     }
 
     /// <summary>
