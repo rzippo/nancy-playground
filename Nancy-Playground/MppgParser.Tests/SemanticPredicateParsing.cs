@@ -184,6 +184,73 @@ public class SemanticPredicateParsing
         Assert.Equal(GrammarMppgParser.VariableType.Number, parser.VariableTypes["q"]);
     }
 
+    /// <summary>Pairs a number with a function to parse on the same parser.</summary>
+    public static TheoryData<string, string> StreamChanges => new()
+    {
+        { "(x) + 1", "(f) + 1" },
+        { "(f(1))", "(f(1 + 2) + f)" },
+    };
+
+    [Theory]
+    [MemberData(nameof(StreamChanges))]
+    public void AParserGivenAnotherTokenStreamScansItAfresh(string first, string second)
+    {
+        var parser = new GrammarMppgParser(new CommonTokenStream(new GrammarMppgLexer(CharStreams.fromString(first))));
+        parser.RemoveErrorListeners();
+        parser.SetVariableType("f", GrammarMppgParser.VariableType.Function);
+        parser.SetVariableType("x", GrammarMppgParser.VariableType.Number);
+        Assert.NotNull(parser.expression().numberExpression());
+        Assert.Equal(0, parser.NumberOfSyntaxErrors);
+        Assert.Equal(TokenConstants.EOF, parser.CurrentToken.Type);
+
+        parser.TokenStream = new CommonTokenStream(new GrammarMppgLexer(CharStreams.fromString(second)));
+        var context = parser.expression();
+
+        Assert.Equal(0, parser.NumberOfSyntaxErrors);
+        Assert.NotNull(context.functionExpression());
+        Assert.Equal(TokenConstants.EOF, parser.CurrentToken.Type);
+    }
+
+    [Fact]
+    public void ADeclarationChangedBetweenTwoReadsOfTheSameTokensIsSeen()
+    {
+        var tokens = new CommonTokenStream(new GrammarMppgLexer(CharStreams.fromString("(x) + 1")));
+        var parser = new GrammarMppgParser(tokens);
+        parser.RemoveErrorListeners();
+        parser.SetVariableType("x", GrammarMppgParser.VariableType.Number);
+        Assert.NotNull(parser.expression().numberExpression());
+
+        parser.SetVariableType("x", GrammarMppgParser.VariableType.Function);
+        tokens.Seek(0);
+        var context = parser.expression();
+
+        Assert.Equal(0, parser.NumberOfSyntaxErrors);
+        Assert.NotNull(context.functionExpression());
+    }
+
+    // Lines whose scans meet a bracket an earlier scan read, and go on after it.
+    public static TheoryData<string, bool> LinesReadAfterAKnownBracket() =>
+        new MatrixTheoryData<string, bool>(
+            [
+                "y := - -1 - (g(2 ~+)) - g",
+                "y := (x) * (x) + (f) - (x)",
+                "y := ((x) + (f)) * x + (x)",
+                "y := f((x) + 1) + (g) * 2",
+                "y := (x + (x)) * (x) + f",
+            ],
+            [false, true]);
+
+    [Theory]
+    [MemberData(nameof(LinesReadAfterAKnownBracket))]
+    public void ALineIsReadOnAfterABracketAnEarlierScanRead(string line, bool typedNames)
+    {
+        var parse = MppgParsing.Create("f := ratency(1, 2)\ng := bucket(1, 2)\nx := 3\n" + line, ErrorRecovery.CollectAll, typedNames: typedNames);
+
+        parse.Parser.program();
+
+        Assert.Empty(parse.Errors);
+    }
+
     [Fact]
     public void AssertWithFunctionOperandParsesWithoutErrors()
     {
