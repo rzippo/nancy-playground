@@ -12,20 +12,24 @@ public static class IParseTreeExtensions
     /// </summary>
     public static List<string> GetChildText(this IParseTree tree)
     {
+        var result = new List<string>();
+        AddLeafText(tree, result);
+        return result;
+    }
+
+    /// <summary>
+    /// Appends the text of each leaf under <paramref name="tree"/> to <paramref name="result"/>, in order.
+    /// </summary>
+    /// <remarks>
+    /// Each leaf is appended once, to the one list, so the cost is linear in the size of the tree however deep its leaves are.
+    /// </remarks>
+    private static void AddLeafText(IParseTree tree, List<string> result)
+    {
         if (tree.ChildCount == 0)
-        {
-            return [ tree.GetText() ];
-        }
+            result.Add(tree.GetText());
         else
-        {
-            var result = new List<string>();
-            for (int i = 0; i < tree.ChildCount; i++)
-            {
-                var child = tree.GetChild(i);
-                result.AddRange(child.GetChildText());
-            }
-            return result;
-        }
+            for (var i = 0; i < tree.ChildCount; i++)
+                AddLeafText(tree.GetChild(i), result);
     }
 
     /// <summary>
