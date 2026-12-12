@@ -14,6 +14,8 @@ public class ErrorMatcherTests
     /// </summary>
     public static TheoryData<string> Corpus =>
     [
+        "f := ratency(1, 2)\ny := vShift(star(bucket(-1 f(0.5))), 1)",
+        "f := ratency(1, 2)\nx := 3\nplot(f, xlim = [1, star(+Infinity f(x -))])",
         // a name that was never declared, in the places an expression can stand
         "g := f + 1",
         "g := f(2)",

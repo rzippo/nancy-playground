@@ -102,6 +102,24 @@ public class SyntaxErrorMessagesTests
         Assert.All(tokens, token => Assert.Equal(1, token.Line));
     }
 
+    /// <summary>Cases for <see cref="AVariableOfTheWrongKindIsNamedWithItsKind"/>.</summary>
+    public static TheoryData<string, string> MisplacedSampleCases => new()
+    {
+        // the name is followed by a bracket, as a sample is
+        { "f := ratency(1, 2)\ny := vShift(star(bucket(-1 f(0.5))), 1)", "'f' is a function, which cannot stand here" },
+        { "f := ratency(1, 2)\nx := 3\nplot(f, xlim = [1, star(+Infinity f(x -))])", "'f' is a function, which cannot stand here" },
+    };
+
+    /// <summary>Checks that a misplaced function is identified by its type.</summary>
+    [Theory]
+    [MemberData(nameof(MisplacedSampleCases))]
+    public void AVariableOfTheWrongKindIsNamedWithItsKind(string programText, string expected)
+    {
+        var error = FirstError(programText);
+
+        Assert.Equal(expected, error.Message);
+    }
+
     /// <summary>
     /// The message says that it is a keyword, the hint says since when, so that the two do not repeat each other.
     /// </summary>
