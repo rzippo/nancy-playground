@@ -89,6 +89,139 @@ public class OptionalTypedNamesTests
         Assert.Equal(Parser.VariableType.Function, parser.VariableTypes["f"]);
     }
 
+    // Programs where a bracket, a sum operator, floor or ceil takes a typed kind, or keeps its own where an operand starts.
+    public static TheoryData<string> TypedPunctuationPrograms() =>
+    [
+        "f := ratency(1, 2)\nx := 3\ny := (f) + (x) - f",
+        "f := ratency(1, 2)\nx := 3\ny := x * -(x + f) + -x",
+        "f := ratency(1, 2)\nx := 3\ny := floor(f) + floor(x) * ceil(x) - ceil(f)",
+        "f := ratency(1, 2)\nx := 3\ny := hShift(f, (x)) /\\ (f) \\/ (x) - - x",
+        "f := ratency(1, 2)\nx := 3\nassert(-(x) < (x) + 1)",
+        "f := ratency(1, 2)\nplot(f, main = \"a\" + 1 + \"b\", xlim = [-1, +2])",
+        "f := ratency(1, 2)\nx := 3\nplot(f, xlim = [-x, +x])",
+        "f := uaf( [(0, 0)]](0, 0) - 1 (1, -1)]](1, -1) + 1 (+Infinity, +Infinity)[ )",
+        "f := ratency(1, 2)\ng := f comp (f) + 4 div (2)",
+    ];
+
+    [Theory]
+    [MemberData(nameof(TypedPunctuationPrograms))]
+    public void TypedPunctuationKeepsTheOrdinaryTree(string source)
+    {
+        var ordinary = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: false);
+        var typed = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: true);
+
+        var expected = ordinary.Parser.program();
+        var actual = typed.Parser.program();
+
+        Assert.Empty(ordinary.Errors);
+        Assert.Empty(typed.Errors);
+        Assert.Equal(Nodes(expected).Select(Describe), Nodes(actual).Select(Describe));
+        Assert.DoesNotContain(Nodes(actual).OfType<ITerminalNode>(), t => Parser.IsLookaheadOnlyKind(t.Symbol.Type));
+    }
+
+    /// <summary>Cases for <see cref="LookaheadSeesTheKindOfEachToken"/>.</summary>
+    public static TheoryData<string, int, int> LookaheadKinds => new()
+    {
+        { "(f) + 1", 0, Parser.FUNCTION_BRACKET },
+        { "(x) + f", 0, Parser.NUMBER_BRACKET },
+        { "(x) + f", 3, Parser.FUNCTION_PLUS },
+        { "f + (x)", 1, Parser.NUMBER_PLUS },
+        { "f - x", 1, Parser.NUMBER_MINUS },
+        { "x /\\ f", 1, Parser.FUNCTION_WEDGE },
+        { "f \\/ x", 1, Parser.NUMBER_VEE },
+        { "x * - f", 2, Parser.MINUS },
+        { "x - - f", 1, Parser.FUNCTION_MINUS },
+        { "x - - f", 2, Parser.MINUS },
+        { "-x", 0, Parser.MINUS },
+        { "floor(f)", 0, Parser.FUNCTION_FLOOR },
+        { "ceil(x)", 0, Parser.NUMBER_CEIL },
+        // a '(' after a name, a closing bracket or a '[' is not a grouping bracket
+        { "f(x)", 1, Parser.LeftParenthesis },
+        { "hShift(f, (x))", 1, Parser.LeftParenthesis },
+        { "hShift(f, (x))", 4, Parser.NUMBER_BRACKET },
+        { "(x) (f)", 3, Parser.LeftParenthesis },
+        { "[(x)", 1, Parser.LeftParenthesis },
+    };
+
+    // The kind lookahead sees for the token at the given position, with f a function and x a number: a '(' or a + or - where an operand starts is a grouping bracket or a sign.
+    [Theory]
+    [MemberData(nameof(LookaheadKinds))]
+    public void LookaheadSeesTheKindOfEachToken(string source, int position, int kind)
+    {
+        var parse = MppgParsing.Create(source, ErrorRecovery.CollectAll, typedNames: true);
+        parse.Parser.SetVariableType("f", Parser.VariableType.Function);
+        parse.Parser.SetVariableType("x", Parser.VariableType.Number);
+
+        Assert.Equal(kind, parse.Parser.TokenStream.LA(position + 1));
+    }
+
+    // A kind lookahead saw is worked out again once a declaration changes, until the parser consumes its token.
+    [Fact]
+    public void LookaheadSeesTheKindUnderTheCurrentDeclarations()
+    {
+        var parse = MppgParsing.Create("(x) + 1", ErrorRecovery.CollectAll, typedNames: true);
+        parse.Parser.SetVariableType("x", Parser.VariableType.Number);
+        Assert.Equal(Parser.NUMBER_BRACKET, parse.Parser.TokenStream.LA(1));
+
+        parse.Parser.SetVariableType("x", Parser.VariableType.Function);
+
+        Assert.Equal(Parser.FUNCTION_BRACKET, parse.Parser.TokenStream.LA(1));
+    }
+
+    // A word that is a name in the version of the script does not start an operand after it: the '(' after it opens its sample.
+    [Fact]
+    public void ABracketAfterAWordUsedAsANameDoesNotGroup()
+    {
+        var parse = MppgParsing.Create("#!syntax version 1.2\nx := mod (x)", ErrorRecovery.CollectAll, typedNames: true);
+        parse.Parser.SetVariableType("x", Parser.VariableType.Number);
+        parse.Tokens.Fill();
+        var bracket = parse.Tokens.GetTokens().Last(t => t.Text == "(").TokenIndex;
+
+        Assert.Equal(Parser.LeftParenthesis, parse.Parser.TokenStream.LA(bracket + 1));
+    }
+
+    /// <summary>Cases for <see cref="ABracketAfterAnOperatorGroups"/>.</summary>
+    public static TheoryData<string> OperandPrecursors => new()
+    {
+        ":=",
+        "+",
+        "-",
+        "*",
+        "/",
+        "*_",
+        "*^",
+        "/_",
+        "/^",
+        "/\\",
+        "\\/",
+        "(",
+        ",",
+        "=",
+        "!=",
+        "<",
+        "<=",
+        ">",
+        ">=",
+        "comp",
+        "div",
+        "mod",
+        "\n",
+    };
+
+    // Every token after which an operand starts makes the '(' after it a grouping bracket, and a word among them does only as an operator, not as a name.
+    [Theory]
+    [MemberData(nameof(OperandPrecursors))]
+    public void ABracketAfterAnOperatorGroups(string precursor)
+    {
+        var parse = MppgParsing.Create($"x {precursor} (x)", ErrorRecovery.CollectAll, typedNames: true);
+        parse.Parser.SetVariableType("x", Parser.VariableType.Number);
+        parse.Tokens.Fill();
+        var bracket = parse.Tokens.GetTokens().Last(t => t.Text == "(").TokenIndex;
+
+        Assert.Equal(Parser.NUMBER_BRACKET, parse.Parser.TokenStream.LA(bracket + 1));
+        Assert.Equal("(", parse.Parser.TokenStream.Get(bracket).Text);
+    }
+
     // Invalid scripts for comparing reported errors with the ordinary parser’s errors.
     public static TheoryData<string> InvalidInputs() =>
     [
