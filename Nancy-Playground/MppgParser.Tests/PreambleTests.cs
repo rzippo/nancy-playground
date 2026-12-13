@@ -47,6 +47,7 @@ public class PreambleTests
         var statement = Assert.Single(program.Statements.OfType<SyntaxErrorStatement>());
         Assert.Equal(error.Line, statement.Line);
         Assert.Same(error, statement.SyntaxError);
+        Assert.Equal(text.Split('\n')[^1], statement.Text);
     }
 
     /// <summary>Separators and the expected comment count.</summary>
