@@ -407,7 +407,9 @@ public class StatementVisitor : MppgBaseVisitor<Statement?>
     {
         return new SyntaxErrorStatement
         {
-            Text = context.GetJoinedText(),
+            Text = _syntaxError is { Type: SyntaxErrorInfo.ErrorType.Directive, OffendingText: { } directive }
+                ? directive
+                : context.GetJoinedText(),
             SyntaxError = _syntaxError,
             InnerException = innerException,
             Message = "Statement could not be parsed."
