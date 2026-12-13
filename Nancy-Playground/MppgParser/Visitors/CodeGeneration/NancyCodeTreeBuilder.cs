@@ -151,7 +151,7 @@ internal static class NancyCodeTreeBuilder
         ]);
     }
 
-    public static GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context)
+    public static GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context, Func<ExpressionSyntax, ExpressionSyntax> materialize)
     {
         var computableString = context.Accept(new ComputableStringVisitor());
         if (computableString is null)
@@ -161,9 +161,9 @@ internal static class NancyCodeTreeBuilder
         foreach (var piece in computableString.Pieces)
         {
             if (piece is string text)
-                sb.Append(text.Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal));
+                sb.Append(GeneratedCode.InterpolatedText(text));
             else if (piece is Expression variable)
-                sb.Append('{').Append(variable.VariableName).Append('}');
+                sb.Append('{').Append(materialize(IdentifierName(variable.VariableName!)).NormalizeWhitespace().ToFullString()).Append('}');
         }
         sb.Append('"');
 
@@ -357,7 +357,7 @@ internal static class NancyCodeTreeBuilder
                 case "main":
                 case "title":
                     SetProperty("Title", VisitStringExpression(
-                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0)).SingleExpression());
+                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0), materialize).SingleExpression());
                     break;
 
                 case "xlim":
@@ -370,12 +370,12 @@ internal static class NancyCodeTreeBuilder
 
                 case "xlab":
                     SetProperty("XLabel", VisitStringExpression(
-                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0)).SingleExpression());
+                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0), materialize).SingleExpression());
                     break;
 
                 case "ylab":
                     SetProperty("YLabel", VisitStringExpression(
-                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0)).SingleExpression());
+                        plotArgContext.GetChild<Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext>(0), materialize).SingleExpression());
                     break;
 
                 case "out":

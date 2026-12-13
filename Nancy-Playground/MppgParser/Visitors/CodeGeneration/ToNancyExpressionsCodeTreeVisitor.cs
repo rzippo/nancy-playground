@@ -490,7 +490,7 @@ internal sealed class ToNancyExpressionsCodeTreeVisitor : MppgBaseVisitor<Genera
         NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: ComputeNumber);
 
     public override GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context) =>
-        NancyCodeTreeBuilder.VisitStringExpression(context);
+        NancyCodeTreeBuilder.VisitStringExpression(context, ComputeNumber);
 
     public override GeneratedCode VisitPlotCommand(Unipi.MppgParser.Grammar.MppgParser.PlotCommandContext context) =>
         NancyCodeTreeBuilder.VisitPlotCommand(context, this, materialize: ComputeNumber, _declaredVariables);

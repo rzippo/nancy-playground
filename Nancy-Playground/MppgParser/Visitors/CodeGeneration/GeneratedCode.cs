@@ -14,6 +14,12 @@ internal sealed class GeneratedCode
         IsBareIntLiteral = isBareIntLiteral;
     }
 
+    /// <summary>Escapes a literal part of an interpolated C# string, including its braces.</summary>
+    public static string InterpolatedText(string text) =>
+        Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(text, quote: false)
+            .Replace("{", "{{", StringComparison.Ordinal)
+            .Replace("}", "}}", StringComparison.Ordinal);
+
     public static GeneratedCode Empty { get; } = new(null, [], false);
 
     public static GeneratedCode Expression(ExpressionSyntax expression) =>

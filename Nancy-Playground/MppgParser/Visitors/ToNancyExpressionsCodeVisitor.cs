@@ -472,10 +472,10 @@ class ToNancyExpressionsCodeVisitor : MppgBaseVisitor<List<string>>
             var sb = new StringBuilder("$\"");
             foreach (var piece in cs.Pieces)
             {
-                if (piece is string s)
-                    sb.Append(s);
+                if (piece is string text)
+                    sb.Append(CodeGeneration.GeneratedCode.InterpolatedText(text));
                 else if (piece is Expression e)
-                    sb.Append($"{{{e.VariableName}}}");
+                    sb.Append('{').Append(ComputeExpression(e.VariableName!)).Append('}');
                 else
                     sb.Append($"{{{piece}}}");
             }

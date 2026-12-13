@@ -526,7 +526,7 @@ internal sealed class ToNancyCodeTreeVisitor : MppgBaseVisitor<GeneratedCode>
         NancyCodeTreeBuilder.VisitAssertion(context, this, materialize: static value => value);
 
     public override GeneratedCode VisitStringExpression(Unipi.MppgParser.Grammar.MppgParser.StringExpressionContext context) =>
-        NancyCodeTreeBuilder.VisitStringExpression(context);
+        NancyCodeTreeBuilder.VisitStringExpression(context, expression => expression);
 
     public override GeneratedCode VisitPlotCommand(Unipi.MppgParser.Grammar.MppgParser.PlotCommandContext context) =>
         NancyCodeTreeBuilder.VisitPlotCommand(context, this, materialize: static value => value, _declaredVariables);
