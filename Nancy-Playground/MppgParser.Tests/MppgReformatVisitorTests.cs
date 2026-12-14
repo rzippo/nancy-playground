@@ -24,6 +24,10 @@ public class MppgReformatVisitorTests
             ("vDev(f, g) / f * x", "(vDev(f, g) / f) * x"),
             ("g + hDev(f, g) comp x", "g + (hDev(f, g) comp x)"),
             ("g + hDev(f, g) comp x * y", "g + ((hDev(f, g) comp x) * y)"),
+            ("x*y/z+x-y+z", "((((x * y) / z) + x) - y) + z"),
+            ("x*f*g+h*f-g", "(((x * f) * g) + (h * f)) - g"),
+            ("x + f * y", "x + (f * y)"),
+            ("x comp -(f + +g)", "x comp -(f + +g)"),
             ("x + y", "x + y"),
             ("x * y", "x * y"),
             ("x * y + z", "(x * y) + z"),
@@ -62,7 +66,7 @@ public class MppgReformatVisitorTests
     /// <summary>
     /// A closure call echoes as written, both the non-increasing forms and every 1.4 alias of an
     /// existing non-decreasing closure: the parser routes every spelling of a meaning to the same
-    /// labeled alternative, and <c>RenderCall</c> echoes whichever spelling the source actually used.
+    /// labeled alternative, and <c>WriteTight</c> echoes whichever spelling the source actually used.
     /// </summary>
     [Theory]
     [InlineData("upnoninc(f)")]
@@ -111,6 +115,7 @@ public class MppgReformatVisitorTests
             ("f(6-)", "f(6-)"),
             ("f(6~+)", "f(6~+)"),
             ("floor(x + y)", "floor(x + y)"),
+            ("abs ( - ( pow ( x+y, +z ) ) )", "abs(-(pow(x + y, +z)))"),
             ("abs(x)", "abs(x)"),
             ("pow(x, y)", "pow(x, y)"),
             ("affine(x / 2, 0)", "affine(x / 2, 0)"),
@@ -131,6 +136,8 @@ public class MppgReformatVisitorTests
         {
             ("3/2", "3/2"),
             ("-3/2", "-3/2"),
+            ("1/-2/3", "(1/-2) / 3"),
+            ("1/(2+3)", "1 / (2 + 3)"),
             ("-0.25", "-0.25"),
             ("-inf", "-inf"),
             ("-x", "-x"),
@@ -195,7 +202,7 @@ public class MppgReformatVisitorTests
             ("uaf( [(0,0)] ](0,0)(1,1)[ [(1,1)0(+inf,1)[ )", "uaf([(0, 0)] ](0, 0) (1, 1)[ [(1, 1) 0 (+inf, 1)[)"),
             // every bracket combination
             ("uaf( [(0,0)1(1,1)] ](1,1)0(+inf,1)[ )", "uaf([(0, 0) 1 (1, 1)] ](1, 1) 0 (+inf, 1)[)"),
-            // the transient part, the period and the increment are arguments of upp
+            // The period, increment and period length are arguments of upp.
             ("upp( period( [(0,0)0(2,0)[ ), 1/2, 1)", "upp(period([(0, 0) 0 (2, 0)[), 1/2, 1)"),
         }.ToXUnitTestCases();
 
