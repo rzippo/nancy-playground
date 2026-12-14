@@ -70,7 +70,8 @@ public class ProgramContext
                 Assignment assignment => assignment.ExecuteToFormattable(State, immediateComputeValue),
                 _ => statement.ExecuteToFormattable(State)
             };
-            formatter.FormatStatementOutput(statement, output);
+            using (new PhaseEvents.Scope(Phase.Output))
+                formatter.FormatStatementOutput(statement, output);
             return output;
         }
 #pragma warning disable CS0168 // Variable is declared but never used

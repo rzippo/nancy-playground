@@ -13,9 +13,15 @@ internal static class ExpressionComputing
     /// Computes <paramref name="expression"/> under <see cref="State.CacheSettings"/> of <paramref name="state"/>, or under each node's own cache settings where no session policy is supplied.
     /// </summary>
     public static Curve ComputeIn(this CurveExpression expression, State? state)
-        => expression.Compute(state?.EvaluationSettings);
+    {
+        using var phase = new PhaseEvents.Scope(Phase.Computation);
+        return expression.Compute(state?.EvaluationSettings);
+    }
 
     /// <inheritdoc cref="ComputeIn(CurveExpression, State?)"/>
     public static Rational ComputeIn(this RationalExpression expression, State? state)
-        => expression.Compute(state?.EvaluationSettings);
+    {
+        using var phase = new PhaseEvents.Scope(Phase.Computation);
+        return expression.Compute(state?.EvaluationSettings);
+    }
 }

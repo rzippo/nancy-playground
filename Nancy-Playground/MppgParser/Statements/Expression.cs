@@ -129,6 +129,7 @@ public class Expression
     /// </summary>
     public void ParseTree(State state)
     {
+        using var phase = new PhaseEvents.Scope(Phase.Construction);
         switch (SourceType)
         {
             case ExpressionSourceType.ExpressionContext:

@@ -45,6 +45,7 @@ internal sealed class ExpressionSource
     /// <summary>Reparses the expression with its original name types and restores absolute token and character positions.</summary>
     public Grammar.ExpressionContext Parse()
     {
+        using var phase = new PhaseEvents.Scope(Phase.Replay);
         var (parse, entry) = MppgParsing.Read(
             DiagnosticParse.UntypedReparse,
             typedNames =>

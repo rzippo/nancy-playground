@@ -115,6 +115,7 @@ public record class Program
         bool force = false,
         DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
     {
+        using var phase = new PhaseEvents.Scope(Phase.Parse);
         // normalized here as well as in the parse, so the text the program carries and the text it was read
         // from are the same: convert and export write it back out.
         text = MppgParsing.NormalizeLineEndings(text);
