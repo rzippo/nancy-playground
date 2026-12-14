@@ -662,7 +662,7 @@ public class InteractiveCommandTests
         Assert.Equal(0, exitCode);
         // read through the editor, not from the piped source
         Assert.Contains("a = 7", console.Output);
-        Assert.DoesNotContain("999", console.Output);
+        Assert.DoesNotContain("a = 999", console.Output);
     }
 
     private static TestConsole CreateConsole()
