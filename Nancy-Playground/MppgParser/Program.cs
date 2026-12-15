@@ -95,7 +95,7 @@ public record class Program
     }
 
     /// <summary>
-    /// Parses MPPG program text and returns the corresponding Program object.
+    /// Parses MPPG program text using <see cref="ExpressionStorage.Spans"/>.
     /// </summary>
     public static Program FromText(string text)
         => FromText(text, syntaxVersion: null);
@@ -104,6 +104,7 @@ public record class Program
     /// Parses MPPG program text with <paramref name="syntaxVersion"/> in play, either as what the text
     /// is read with where it declares no version of its own, or, with <paramref name="force"/>, instead
     /// of whatever version it does declare.
+    /// Expressions are stored using <see cref="ExpressionStorage.Spans"/>.
     /// </summary>
     /// <param name="text">The program to parse.</param>
     /// <param name="syntaxVersion">The version to read the text with.</param>
@@ -114,7 +115,27 @@ public record class Program
         SyntaxVersion? syntaxVersion,
         bool force = false,
         DiagnosticParse diagnostics = DiagnosticParse.TypedParse)
+        => FromText(text, syntaxVersion, force, diagnostics, ExpressionStorage.Spans);
+
+    /// <summary>
+    /// Parses the program and keeps its expressions in the requested form for execution.
+    /// </summary>
+    /// <param name="text">The program to parse.</param>
+    /// <param name="syntaxVersion">The version to use if the text declares none.</param>
+    /// <param name="force">True to override the declared version with <paramref name="syntaxVersion"/>.</param>
+    /// <param name="diagnostics">Which parse reports the errors of an invalid program.</param>
+    /// <param name="storage">Whether to keep source spans or expression trees.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The expression storage mode is unknown.</exception>
+    public static Program FromText(
+        string text,
+        SyntaxVersion? syntaxVersion,
+        bool force,
+        DiagnosticParse diagnostics,
+        ExpressionStorage storage)
     {
+        if (storage is not (ExpressionStorage.Spans or ExpressionStorage.Trees))
+            throw new ArgumentOutOfRangeException(nameof(storage), storage, "Unknown expression storage mode.");
+
         using var phase = new PhaseEvents.Scope(Phase.Parse);
         // normalized here as well as in the parse, so the text the program carries and the text it was read
         // from are the same: convert and export write it back out.
@@ -125,7 +146,7 @@ public record class Program
             typedNames => MppgParsing.Create(text, ErrorRecovery.CollectAll, syntaxVersion, force: force, typedNames: typedNames),
             parse =>
             {
-                var builder = new StreamingProgramBuilder(parse, new ProgramSource(text));
+                var builder = new StreamingProgramBuilder(parse, new ProgramSource(text), storage);
                 parse.Parser.AddParseListener(builder);
                 var context = parse.Parser.program();
                 ReportUnusableVersionDirectives(context, text, parse.Errors);

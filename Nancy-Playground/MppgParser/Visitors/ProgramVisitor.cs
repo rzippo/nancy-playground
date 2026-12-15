@@ -63,6 +63,8 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
 
      internal Statement BuildStatement(Unipi.MppgParser.Grammar.MppgParser.StatementLineContext statementLine)
      {
+          // Collect warnings before the visitor detaches any expression trees from the statement.
+          var warnings = ScalarDivisionGrouping.WarningsFor(statementLine);
           var syntaxError = FindSyntaxError(statementLine);
           var visitor = new StatementVisitor(syntaxError, _syntaxVersion) { ExpressionFactory = ExpressionFactory };
           var statement = statementLine.Accept(visitor);
@@ -82,7 +84,7 @@ public class ProgramVisitor : MppgBaseVisitor<Program>
           }
           statement = statement with
           {
-               Warnings = ScalarDivisionGrouping.WarningsFor(statementLine),
+               Warnings = warnings,
                Line = statementLine.Start?.Line
           };
           return statement;

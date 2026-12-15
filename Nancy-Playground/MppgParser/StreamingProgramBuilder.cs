@@ -7,9 +7,12 @@ using Grammar = Unipi.MppgParser.Grammar.MppgParser;
 namespace Unipi.Nancy.Playground.MppgParser;
 
 /// <summary>
-/// Builds statements from source spans and removes completed statement trees from the program.
+/// Builds statements as the parser reads them and removes completed statement trees from the program.
 /// </summary>
-internal sealed class StreamingProgramBuilder(MppgParse parse, ProgramSource source) : IParseTreeListener
+internal sealed class StreamingProgramBuilder(
+    MppgParse parse,
+    ProgramSource source,
+    ExpressionStorage storage = ExpressionStorage.Spans) : IParseTreeListener
 {
     private readonly List<Statement> statements = [];
     private Grammar.StatementLineContext? pending;
@@ -48,7 +51,9 @@ internal sealed class StreamingProgramBuilder(MppgParse parse, ProgramSource sou
 
     private ProgramVisitor CreateVisitor() => new(parse.Errors, parse.DeclaredSyntaxVersion)
     {
-        ExpressionFactory = context => new Expression(new ExpressionSource(source, context, parse.DeclaredSyntaxVersion))
+        ExpressionFactory = storage == ExpressionStorage.Trees
+            ? null
+            : context => new Expression(new ExpressionSource(source, context, parse.DeclaredSyntaxVersion))
     };
 
     private void FlushPending()

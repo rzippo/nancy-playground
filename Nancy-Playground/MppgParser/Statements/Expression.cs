@@ -37,8 +37,8 @@ public class Expression
     public IExpression? NancyExpression { get; internal set; }
 
     /// <summary>
-    /// For expressions parsed by <see cref="Program.FromText(string)"/>, each access reparses the source span and returns a fresh detached tree.
-    /// Expressions constructed from a context return that same context.
+    /// With <see cref="ExpressionStorage.Spans"/>, each access reparses the source span and returns a fresh detached tree.
+    /// With <see cref="ExpressionStorage.Trees"/> or an explicitly supplied context, each access returns the same detached context.
     /// Expressions constructed from a name or a Nancy value return null.
     /// </summary>
     public Unipi.MppgParser.Grammar.MppgParser.ExpressionContext? ExpressionContext
