@@ -43,6 +43,11 @@ public class RunCommand : Command<RunCommand.Settings>
         [CommandArgument(0, "<file>")]
         public string MppgFile { get; init; } = string.Empty;
 
+        /// <summary>How the parser keeps expressions until the statement is executed.</summary>
+        [CommandOption("--expression-storage")]
+        [Description("Use Spans (default) to reparse expressions when needed or Trees to keep their syntax trees in memory.")]
+        public MppgParser.ExpressionStorage ExpressionStorage { get; init; } = MppgParser.ExpressionStorage.Spans;
+
         /// <summary>
         /// True to make the output repeatable, which leaves out the preamble and the timings.
         /// </summary>
@@ -79,6 +84,12 @@ public class RunCommand : Command<RunCommand.Settings>
     {
         Console = console;
     }
+
+    /// <summary>Rejects undefined numeric values accepted by the enum converter.</summary>
+    protected override ValidationResult Validate(CommandContext context, Settings settings)
+        => Enum.IsDefined(settings.ExpressionStorage)
+            ? base.Validate(context, settings)
+            : ValidationResult.Error("The --expression-storage option requires Spans or Trees.");
 
     /// <summary>
     /// Runs the program and writes its output, returning the exit code of the command.
@@ -137,7 +148,8 @@ public class RunCommand : Command<RunCommand.Settings>
 
         var parsingStopwatch = Stopwatch.StartNew();
         var programText = File.ReadAllText(mppgFile.FullName, Encoding.UTF8);
-        var program = MppgParser.Program.FromText(programText, syntaxVersion, forceSyntaxVersion, settings.SyntaxErrors) with
+        var program = MppgParser.Program.FromText(
+            programText, syntaxVersion, forceSyntaxVersion, settings.SyntaxErrors, settings.ExpressionStorage) with
         {
             ProgramContext = new() { State = new() { CacheSettings = settings.ToCacheSettings() } }
         };
