@@ -1,101 +1,118 @@
 # Extending the syntax
 
-This describes what it takes to add an operator, a constructor or a command to MPPG.
-There are many parts to be altered, due to the modular architecture of the tool:
-the grammar, the visitors, the user manual.
+To add an operator to MPPG, give it a rule in the grammar and specify how to evaluate it and how to translate it to C# for each of the two Nancy APIs.
+The lower non-increasing closure, written `lownonincclosure(f)` or `lownoninc(f)` since syntax 1.4, illustrates each change.
+Both spellings denote the greatest wide-sense non-increasing function below `f`.
 
-For the syntax as it stands, see [MPPG Syntax](/docs/syntax.md); for how the tool writes it back, [MPPG Formatting Style](/docs/formatting-style.md).
+## An operator can combine existing operations
 
-## Step 0: the operation is Nancy's, the syntax only names it
+The lower non-increasing closure of `f` can also be written as `f * zero`.
+At time `t`, the min-plus convolution with the zero curve takes the infimum of `f` over the interval from 0 to `t`.
+This gives a way to implement the operator even if Nancy has no method of its own for it.
 
-`nancy-playground` implements no network calculus of its own.
-Every operator, constructor and command is a thin layer on top of something [`Unipi.Nancy.Expressions`](https://github.com/rzippo/nancy) already does.
-This is not only about reuse, but also about keeping the symbolic nature of expressions: `f + g` builds an expression rather than a value, which is what lets `printExpression` show what was written and lets `convert` emit a program that builds the same thing.
+In this case Nancy already provides `ToLowerNonIncreasing()`.
+Calling it on a `CurveExpression` builds an expression, so that `printExpression` can show the operation before the curve is computed.
+When implementing an operator by composing other operations, build the composition symbolically for the same reason.
+Check the domain of each operation, including the cases of zero, negative and infinite arguments, and reject inputs for which the result would be incorrect.
 
-To adopt an operation one should probe its edge cases:
-signs, zero, the infinities, and arguments outside its domain.
-In some instances [`Unipi.Nancy.Expressions`](https://github.com/rzippo/nancy) may silently return a wrong value rather than refusing, but that leans on the C# language and documentation.
-For a simple syntax as this one, instead, quietly computing the wrong answer is worse than one that stopping it, so it is better to refuse that input immediately.
+## The grammar determines the type of the result
 
-## Changing the grammar
+The parser uses the right-hand side of an assignment to decide whether the variable names a number or a function.
+In [Mppg.g4](../Nancy-Playground/MppgParser/Grammar/Mppg.g4), the two spellings of the closure have separate lexer rules and share one alternative of `functionEnclosedExpression`.
 
-### A new keyword is a breaking change, thus the syntax is versioned
+```antlr
+LOWNONINC : 'lownoninc' {IsVersion1_4OrLater()}?;
+LOWNONINCCLOSURE : 'lownonincclosure' {IsVersion1_4OrLater()}?;
+```
 
-Anything that was not a keyword in a previous version was a legal variable name.
-Adding `floor` as an operator makes `floor := right-ext(...)` — a real line from a published example — stop parsing.
+```antlr
+| (LOWNONINC | LOWNONINCCLOSURE) '(' functionExpression ')' #functionLowNonIncreasingClosure
+```
 
-The syntax is versioned for exactly these cases.
-A script can declare what it was written against with `#!syntax version 1.2` on its first line, and the lexer decides from that declaration whether a word is a keyword or a name.
-When one or more new keywords are added, a contributor will also have to adds a version to `SyntaxVersion`, gates the lexer rule behind a predicate for that version, and records in `VersionedKeywords` when the name became reserved.
+The argument and the result are both functions.
+The label after `#` gives the visitors their method name, `VisitFunctionLowNonIncreasingClosure`.
 
-### An operator symbol is versioned differently than a keyword
+The parser also looks ahead to distinguish, for example, multiplication of two numbers from multiplication of a function by a number.
+In `2 * lownonincclosure(f)`, it must recognise the start of a function on the right of `*`.
+Include **each spelling** in the appropriate set in `@parser::members`.
 
-Not every addition is a word that could otherwise be a variable name: an operator symbol like `<` never collides with one, so it has nothing for `VersionedKeywords` to record and no name-collision hint to give.
-It is gated instead with a semantic predicate directly on the parser alternative that matches it (see `assertionOperator` in `Mppg.g4`, and `IsVersion1_1OrLater` in `@parser::members`), read live off the lexer's declared `SyntaxVersion` rather than resolved during lexing.
-This also matters when the same symbol is reused elsewhere in the grammar for something unrelated, as `>` is for both the strict-inequality operator and the line-comment marker: the predicate gates only the one alternative, leaving the other available at every version.
-Because this path bypasses `VersionedKeywords`, it also bypasses the version tests it drives: a contributor gating an operator this way has to write its version tests directly, the way `SyntaxVersioning.cs` does for `<` and `>`.
+| Kind of call | Example | Grammar rule | Set used for lookahead |
+|---|---|---|---|
+| Returns a function | `lownoninc(f)` | `functionEnclosedExpression` | `FunctionExpressionStarters` |
+| Takes functions and returns a number | `hDev(f, g)` | `numberReturningfunctionOperation` | `NumberReturningFunctionStarters` |
+| Takes numbers and returns a number | `abs(x)` | `numberEnclosedExpression` | `ScalarFunctionStarters` |
+| Preserves the type of its argument | `floor(x)`, `floor(f)` | Both enclosed expression rules | `TypePreservingFunctionStarters` |
 
-### Typing is embedded in the grammar
+For a constructor, see `functionConstructor` and the entry for `stair` in `FunctionExpressionStarters`.
+For a command, start with the statement that invokes it.
 
-The MPPG grammar is defined to have non-ambiguous parsing, where the produced AST can be trusted to accurately reflect the computations to be performed.
-This implies distinguishing functions from numbers, and function expressions `f + g` from number expressions `x + y`.
+### A new keyword can hide a variable name
 
-To do so, the parser holds a dictionary of declared variables with typing based on assignments, and expressions need to be distinguished based on their result type to properly type those assignments.
-An operation returning a function is an alternative of the function-expression rules; one returning a number is an alternative of the number-expression rules, in both their plain and bracketed forms.
-Note that getting this wrong may note be immediately apparent:
-the parser will work, but its output may be ambiguous and it may take a very specific example to stress the wrong path and surface the mistake.
+A script written before syntax 1.3 could use `floor` as a variable name.
+With `#!syntax version 1.2` on its first line, the lexer still reads `floor` as an identifier.
 
-The operators that mix the two kinds, i.e. those that take a function on one side and a number on the other, are resolved with lookahead:
-the grammar tests whether what follows starts a function operand or a number one.
-An operation that can stand on either side of such an operator has to be recognisable by those lookahead helpers.
+Put the new keyword's lexer rule before `IDENTIFIER` and gate it with the predicate for the version that introduces it.
+When adding a version, define it in `SyntaxVersion`, update `Latest` and `All`, and add the corresponding lexer predicate.
+Record each new spelling in `VersionedKeywords.IntroducedIn` so that the parser can suggest an earlier version when a script uses the word as a name.
+Check the examples and test scripts for such names and give affected scripts the appropriate version directive.
 
-### Generating the parser
+An operator symbol such as `>` cannot be a variable name.
+The predicate on the `>` alternative of `assertionOperator` enables strict inequality from syntax 1.1 onwards while leaving `>` available as a line-comment marker in every version.
 
-The grammar uses ANTLR, and its parser is generated: `Mppg.g4` is the source, and the C# under `Grammar/` is regenerated from it by `regen-grammar.ps1`.
-Editing the generated files is always a mistake.
+### Regenerate the parser from the grammar
 
-This code generation should work as long as `Mppg.g4` is correct ANTLR input, and it can rarely help with ambiguity issues.
-Testing the whole tool is necessary before trusting any change.
+Run the following command from the root of the repository after editing `Mppg.g4`.
 
-## Implementing visitors
+```powershell
+pwsh ./Nancy-Playground/MppgParser/Grammar/regen-grammar.ps1
+```
 
-The code generated by ANTLR parses MPPG scripts into an Abstract Syntax Tree (AST).
-This same parse tree can be then processed by different visitors to implement different functionalities.
+The script generates the C# parser and visitor methods under `Grammar/`.
+Make any corrections in the grammar and regenerate the files.
 
-The tool currently has three:
+## Execution and conversion visit the same grammar alternative
 
-- `ExpressionVisitor` builds the Nancy expressions, through which the computation may be performed (`run` and `interactive`);
-- `ToNancyCodeVisitor` emits C# that calls the Nancy API, which is what `convert` does by default;
-- `ToNancyExpressionsCodeVisitor` emits C# that builds expressions symbolically, which is what `convert` does when asked to keep them.
+Override the generated method in each of the following [visitors](../Nancy-Playground/MppgParser/Visitors).
+For the closure, both spellings reach the same override in each visitor.
 
-These visitors are implemented as extensions of the base implementation provided by ANTLR.
-This base implementation will only traverse the tree and do nothing with it.
-To implement something, one should override the methods related to some relevant nodes, e.g. `VisitRateLatency`.
+| Command | Visitor | What the override builds |
+|---|---|---|
+| `run` and `interactive` | `ExpressionVisitor` | A Nancy expression for the result |
+| `convert` | `ToNancyCodeTreeVisitor` | A Roslyn syntax tree for C# using Nancy directly |
+| `convert --use-expressions` | `ToNancyExpressionsCodeTreeVisitor` | A Roslyn syntax tree for C# using Nancy.Expressions |
 
-The main advantage is that this allows to implement a visit by handling only *some* nodes rather than *all* of the nodes.
-The main disadvantage is that if one *forgets* to implement a visit from one node, the visitor will *silently* do nothing with it and carry on.
+The two Roslyn visitors are in `Visitors/CodeGeneration/`.
+Check the return type of each API call, since the generated expression must also type-check as an operand of the enclosing operation.
+The option `--legacy-string-conversion` selects the older visitors that emit C# as strings.
+Implement the same operation in `ToNancyCodeVisitor` and `ToNancyExpressionsCodeVisitor` for that option.
 
-That is why the conversion tests exist and why they are the layer that catches an omission:
-a run may look perfectly healthy while `convert` silently drops the new operation from the generated program.
+ANTLR's default visitor traverses the children of an alternative.
+A missing override can therefore go unnoticed until a converted program omits the operation or gives the wrong result.
 
-## Providing documentation
+## Printing, diagnostics and help
 
-An addition a user cannot find has not been actually added.
-Three places make the difference between a working keyword and a usable one:
-the autocomplete list of the interactive session, the manual behind `!help` and `manual`, and [MPPG Syntax](/docs/syntax.md), in both the operator table of its kind and the version table.
-The last is the one a reader consults before the other two, and the version table is what tells them which release they need.
+- **Printing.** Implement the corresponding method in `MppgReformatVisitor` to write the statement back in MPPG.
+  The closure uses `WriteTight(context)` to keep the opening parenthesis next to the name, as in `lownoninc(f)`.
+  See [MPPG Formatting Style](formatting-style.md).
+- **Argument counts.** For a call with a fixed number of arguments, enter each spelling and its count in `CallArity`.
+  Both names of the closure take one argument.
+  This table lets the parser report `'stair' takes 3 arguments` for `f := stair(1)`.
+  See [Error messages](error-messages.md).
+- **Completion and help.** Add each spelling to `InteractiveCommand.Keywords.cs` and document the operation in `HelpDocument.cs` for `!help` and `manual`.
+- **Syntax reference.** Update the operator and version tables in [MPPG Syntax](syntax.md).
 
-Scripts in the repository that used the new keyword as a variable name have to be given a `#!syntax version` declaring the version *before* it, which is both the fix and a demonstration that the gating works.
+## Check the same script in the interpreter and both conversions
 
-## The testing suite
+Choose a case where omitting the operation changes the answer.
+For the closure, compare the result with `f * zero` on a curve that increases somewhere.
+A non-increasing input would already equal its closure.
 
-Each layer of the tool can fail independently, so each has its own kind of test:
-
-- that the expression routes through the intended grammar rule, which catches an operation added to the wrong tier;
-- that it computes the right values, including at the edges probed when the operation was adopted;
-- that both conversions emit code, which catches the missing visitor override;
-- that a script using it runs end to end, and that a converted program compiles and runs.
-
-Version gating needs no test of its own for a keyword:
-the version tests are driven by what `VersionedKeywords` lists, so listing the keyword there is what covers it.
-An operator symbol gated the way [above](#an-operator-symbol-is-versioned-differently-than-a-keyword) is outside that list, so it does need its own tests.
+- Check the grammar alternative in `SemanticPredicateParsing`, including a mixed expression such as `2 * lownonincclosure(f)`.
+- Check values and domain boundaries in `CurveParsing` or `RationalParsing`.
+- Check the generated C# in `CodeConversion`.
+  Add cases to `run-testcases/` and `convert-testcases/` and compare the interpreter's result with the results of compiling and running both generated programs.
+- Check the printed statement in `MppgReformatVisitorTests`.
+  For each entry in `CallArity`, supply a valid argument list in `CallArityTests` so that the tests can also try one argument too many.
+- Check that the keyword works in its new version and remains available as a name in the preceding version.
+  The keyword tests use `VersionedKeywords.IntroducedIn`.
+  For symbols, add explicit cases like those for `<` and `>` in `SyntaxVersioning.cs`.
