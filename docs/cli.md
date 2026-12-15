@@ -59,9 +59,13 @@ An error in a deferred computation may first appear when a later statement uses 
 A property assertion can sometimes be decided directly from the expression, without computing the curve.
 Both modes parse the whole script before execution.
 
-Whole-program execution retains source coordinates and reparses local expressions with ANTLR when they are needed to build Nancy expressions.
-The initial full-script validation still happens first.
-Repeated execution of a source-backed statement repeats that local parsing.
+### How expressions are stored
+
+With the default `--expression-storage Spans`, `run` keeps the source text and records the source span of each expression and the types of its variables.
+Each time a statement needs an expression, ANTLR parses it again from that span.
+With `--expression-storage Trees`, the parser keeps the syntax tree of each expression and the execution visitor uses it directly.
+This avoids parsing expressions twice but can exhaust memory on large scripts.
+Both options validate the whole script before execution and work with either run mode.
 
 ### Caching
 
