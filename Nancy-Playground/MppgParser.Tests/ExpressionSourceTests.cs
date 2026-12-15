@@ -24,7 +24,7 @@ public class ExpressionSourceTests
         var parse = MppgParsing.Create(source, ErrorRecovery.CollectAll);
         var original = Program.FromTree(parse.Parser.program(), parse.Errors, parse.DeclaredSyntaxVersion);
         Assert.Empty(parse.Errors);
-        var saved = Program.FromText(source);
+        var saved = Program.FromText(source, null, false, DiagnosticParse.TypedParse, ExpressionStorage.Spans);
         Assert.Empty(saved.Errors);
         var expected = original.Statements.OfType<Assignment>().Last().Expression.ExpressionContext!;
         var actual = saved.Statements.OfType<Assignment>().Last().Expression.ExpressionContext!;
@@ -33,11 +33,12 @@ public class ExpressionSourceTests
         DetachedExpressionTreeTests.AssertDetachedTokens(actual);
     }
 
-    /// <summary>Checks that replay uses the original scalar type of x and its current value before reassigning it as a curve.</summary>
-    [Fact]
-    public void ReplayKeepsOriginalNameTypesAndUsesCurrentValues()
+    /// <summary>Checks that each representation uses the original scalar type of x and its current value before reassigning it as a curve.</summary>
+    [Theory]
+    [MemberData(nameof(SourceSpanProgramTests.Modes), MemberType = typeof(SourceSpanProgramTests))]
+    public void AssignmentKeepsOriginalNameTypesAndUsesCurrentValues(ExpressionStorage storage)
     {
-        var program = Program.FromText("x := 3\nx := bucket(x, 2)\n");
+        var program = Program.FromText("x := 3\nx := bucket(x, 2)\n", null, false, DiagnosticParse.TypedParse, storage);
         Assert.Empty(program.Errors);
         var assignment = program.Statements.OfType<Assignment>().Last();
         var state = new State();
@@ -50,7 +51,8 @@ public class ExpressionSourceTests
     [Fact]
     public void ExpressionReparsesEachTime()
     {
-        var assignment = Assert.IsType<Assignment>(Assert.Single(Program.FromText("x := 1 + 2").Statements));
+        var program = Program.FromText("x := 1 + 2", null, false, DiagnosticParse.TypedParse, ExpressionStorage.Spans);
+        var assignment = Assert.IsType<Assignment>(Assert.Single(program.Statements));
         var expression = assignment.Expression;
         var first = expression.ExpressionContext;
         var second = expression.ExpressionContext;

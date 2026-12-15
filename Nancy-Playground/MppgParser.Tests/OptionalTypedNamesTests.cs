@@ -341,7 +341,7 @@ public class OptionalTypedNamesTests
         Assert.Equal(typed, Program.FromText(source).Errors.Select(Display));
     }
 
-    /// <summary>Checks each public overload that accepts a diagnostic parse.</summary>
+    /// <summary>Checks each public overload that supplies a default diagnostic parse.</summary>
     [Fact]
     public void PublicEntryPointsUseTypedDiagnosticsByDefault()
     {
@@ -353,7 +353,7 @@ public class OptionalTypedNamesTests
         foreach (var (type, method) in entries)
         {
             var parameters = type.GetMethods().Where(m => m.Name == method)
-                .SelectMany(m => m.GetParameters()).Where(p => p.Name == "diagnostics").ToList();
+                .SelectMany(m => m.GetParameters()).Where(p => p.Name == "diagnostics" && p.IsOptional).ToList();
             Assert.NotEmpty(parameters);
             Assert.All(parameters, p => Assert.Equal(DiagnosticParse.TypedParse, p.DefaultValue));
         }

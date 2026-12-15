@@ -9,13 +9,48 @@ namespace Unipi.Nancy.Playground.MppgParser.Tests;
 /// <summary>Compares statements and diagnostics built during parsing with those built from a complete tree.</summary>
 public class SourceSpanProgramTests
 {
-    /// <summary>Checks that the builder releases each completed statement from the program tree.</summary>
+    /// <summary>The two ways of storing an expression for execution.</summary>
+    public static TheoryData<ExpressionStorage> Modes => new() { ExpressionStorage.Spans, ExpressionStorage.Trees };
+
     [Fact]
-    public void CompletedTreesLeaveTheProgram()
+    public void ExplicitStorageRequiresAllArguments()
+    {
+        var overload = Assert.Single(typeof(Program).GetMethods(), method =>
+            method.Name == nameof(Program.FromText) &&
+            method.GetParameters().Any(parameter => parameter.ParameterType == typeof(ExpressionStorage)));
+        Assert.All(overload.GetParameters(), parameter => Assert.False(parameter.IsOptional));
+    }
+
+    [Fact]
+    public void ExistingOverloadsUseSourceSpans()
+    {
+        const string text = "x := 1";
+        foreach (var program in new[] { Program.FromText(text), Program.FromText(text, null) })
+        {
+            var expression = Assert.IsType<Assignment>(Assert.Single(program.Statements)).Expression;
+            var first = expression.ExpressionContext;
+            var second = expression.ExpressionContext;
+            Assert.NotNull(first);
+            Assert.NotNull(second);
+            Assert.NotSame(first, second);
+        }
+    }
+
+    [Fact]
+    public void UnknownStorageIsRejectedEvenForAnEmptyProgram()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>("storage", () =>
+            Program.FromText("", null, false, DiagnosticParse.TypedParse, (ExpressionStorage)42));
+    }
+
+    /// <summary>Checks that the builder releases each completed statement from the program tree.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void CompletedTreesLeaveTheProgram(ExpressionStorage storage)
     {
         const string text = "x := 1\ny := 2\nz := 3";
         var parse = MppgParsing.Create(text, ErrorRecovery.CollectAll);
-        var builder = new StreamingProgramBuilder(parse, new ProgramSource(text));
+        var builder = new StreamingProgramBuilder(parse, new ProgramSource(text), storage);
         // Exit listeners run in reverse registration order.
         var observer = new Observer();
         parse.Parser.AddParseListener(observer);
@@ -49,26 +84,34 @@ public class SourceSpanProgramTests
         }
     }
 
-    /// <summary>Checks fresh expression contexts for commands, assertions and plot limits.</summary>
-    [Fact]
-    public void AllStatementOperandsUseSourceSpans()
+    /// <summary>Checks context identity and detachment for assignments, commands, assertions and plot limits.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void AllStatementOperandsUseTheSelectedStorage(ExpressionStorage storage)
     {
-        var program = Program.FromText("f := bucket(1, 2)\nf\nassert(f = f)\nassert(f is subadditive)\nplot(f, xlim = [0, 10], ylim = [0, 20])");
+        const string source = "f := bucket(1, 2)\nf\nassert(f = f)\nassert(f is subadditive)\nplot(f, xlim = [0, 10], ylim = [0, 20])";
+        var program = Program.FromText(source, null, false, DiagnosticParse.TypedParse, storage);
         Assert.Empty(program.Errors);
+        var assignment = Assert.IsType<Assignment>(program.Statements[0]);
         var command = Assert.IsType<ExpressionCommand>(program.Statements[1]);
         var comparison = Assert.IsType<Assertion>(program.Statements[2]);
         var property = Assert.IsType<PropertyAssertion>(program.Statements[3]);
         var settings = Assert.IsType<PlotCommand>(program.Statements[4]).Settings;
         var x = settings.XLimit!.Value;
         var y = settings.YLimit!.Value;
-        foreach (var operand in new[] { command.Expression, comparison.LeftExpression, comparison.RightExpression,
+        foreach (var operand in new[] { assignment.Expression, command.Expression, comparison.LeftExpression, comparison.RightExpression,
                      property.Operand, x.Left, x.Right, y.Left, y.Right })
         {
             var first = operand.ExpressionContext;
             var second = operand.ExpressionContext;
             Assert.NotNull(first);
             Assert.NotNull(second);
-            Assert.NotSame(first, second);
+            Assert.Null(first.Parent);
+            DetachedExpressionTreeTests.AssertDetachedTokens(first);
+            if (storage == ExpressionStorage.Trees)
+                Assert.Same(first, second);
+            else
+                Assert.NotSame(first, second);
             Assert.Equal(TreeFacts.Fingerprint(first), TreeFacts.Fingerprint(second));
         }
     }
@@ -96,7 +139,10 @@ public class SourceSpanProgramTests
     [MemberData(nameof(ProgramsForEachParse))]
     public void StreamingMatchesWholeTreeConstruction(string source, DiagnosticParse diagnostics)
     {
-        var streamed = Program.FromText(source, null, diagnostics: diagnostics);
+        var streamed = Program.FromText(source, null, false, diagnostics, ExpressionStorage.Spans);
+        var trees = Program.FromText(source, null, false, diagnostics, ExpressionStorage.Trees);
+        Assert.Equal(Snapshot(streamed), Snapshot(trees));
+        Assert.Equal(streamed.Text, trees.Text);
         var parse = MppgParsing.Create(source, ErrorRecovery.CollectAll,
             typedNames: streamed.Errors.Count == 0 || diagnostics == DiagnosticParse.TypedParse);
         var root = parse.Parser.program();
@@ -105,6 +151,33 @@ public class SourceSpanProgramTests
         Assert.Equal(MppgParsing.NormalizeLineEndings(source), streamed.Text);
         Assert.Equal(0, streamed.ProgramCounter);
         Assert.Empty(streamed.ProgramContext.StatementHistory);
+    }
+
+    /// <summary>Each combination of diagnostic parse and expression storage.</summary>
+    public static IEnumerable<TheoryDataRow<DiagnosticParse, ExpressionStorage>> ParseAndStorage =>
+        from diagnostics in DiagnosticParses.Both
+        from storage in new[] { ExpressionStorage.Spans, ExpressionStorage.Trees }
+        select new TheoryDataRow<DiagnosticParse, ExpressionStorage>(diagnostics, storage);
+
+    [Theory]
+    [MemberData(nameof(ParseAndStorage))]
+    public void StatementsAfterAnErrorKeepTheirWarningsAndValues(DiagnosticParse diagnostics, ExpressionStorage storage)
+    {
+        const string source = "bad := 1 2\nf := ratency(2, 1)\ng := 2 * f / 1/2\ng(3)";
+        var program = Program.FromText(source, null, false, diagnostics, storage);
+        Assert.NotEmpty(program.Errors);
+        Assert.IsType<SyntaxErrorStatement>(program.Statements[0]);
+        var state = new State();
+        program.Statements[1].Execute(state);
+        var assignment = Assert.IsType<Assignment>(program.Statements[2]);
+        Assert.Contains("2 * f / 1 / 2", Assert.Single(assignment.Warnings));
+        var tree = assignment.Expression.ExpressionContext;
+        assignment.Execute(state);
+        Assert.Equal("4", program.Statements[3].Execute(state));
+        if (storage == ExpressionStorage.Trees)
+            Assert.Same(tree, assignment.Expression.ExpressionContext);
+        else
+            Assert.NotSame(tree, assignment.Expression.ExpressionContext);
     }
 
     /// <summary>Supplies directive errors on recovered preamble statements.</summary>
