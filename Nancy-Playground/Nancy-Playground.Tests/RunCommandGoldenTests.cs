@@ -36,9 +36,6 @@ public class RunCommandGoldenTests
     private static bool IsCaseDirectory(string dir) 
         => File.Exists(Path.Combine(dir, "expected.exitcode.txt"));
 
-    public static IEnumerable<object[]> GoldenTestCases() 
-        => GoldenTestDirs().Select(dir => (object[])[dir]);
-
     private static IReadOnlyList<string> ReadArgs(string path)
     {
         if (!File.Exists(path)) return Array.Empty<string>();
@@ -96,9 +93,9 @@ public class RunCommandGoldenTests
     /// Builds and launches the actual app, testing its CLI output. 
     /// </summary>
     [Theory]
-    [MemberData(nameof(GoldenTestCasesForEachParse))]
+    [MemberData(nameof(GoldenTestCasesForEachMode))]
     [ExcludeFromCodeCoverage]
-    public async Task CliTestEquivalence(string caseDir, DiagnosticParse diagnostics)
+    public async Task CliTestEquivalence(string caseDir, DiagnosticParse diagnostics, ExpressionStorage storage)
     {
         _testOutputHelper.WriteLine($"RUNNING TEST CASE: {caseDir}");
         // Arrange: locate the CLI dll built for *this* test run's TFM.
@@ -115,6 +112,7 @@ public class RunCommandGoldenTests
 
         List<string> args = [
             "run", "--syntax-errors", diagnostics.ToString(),
+            "--expression-storage", storage.ToString(),
             Path.Combine(caseDir, "input.txt"),
             "--deterministic",
             "--no-welcome"
@@ -149,9 +147,9 @@ public class RunCommandGoldenTests
         var actualOut = UpToTheFirstSyntaxError(Normalize(result.StandardOutput));
         var actualErr = Normalize(result.StandardError);
 
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.stdout.txt"), result.StandardOutput);
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.stderr.txt"), result.StandardError);
-        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.exitcode.txt"), result.ExitCode.ToString());
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.{storage}.stdout.txt"), result.StandardOutput);
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.{storage}.stderr.txt"), result.StandardError);
+        File.WriteAllText(Path.Combine(caseDir, $"actual.{tfm}.{diagnostics}.{storage}.exitcode.txt"), result.ExitCode.ToString());
         
         // Assert
         Assert.Equal(expectedExit, result.ExitCode);
@@ -166,8 +164,8 @@ public class RunCommandGoldenTests
     /// Provides a debug path, and test coverage metrics.
     /// </remarks>
     [Theory]
-    [MemberData(nameof(GoldenTestCasesForEachParse))]
-    public void AppTesterEquivalence(string caseDir, DiagnosticParse diagnostics)
+    [MemberData(nameof(GoldenTestCasesForEachMode))]
+    public void AppTesterEquivalence(string caseDir, DiagnosticParse diagnostics, ExpressionStorage storage)
     {
         // must be setup here, since AppTesters inherit it
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -177,6 +175,7 @@ public class RunCommandGoldenTests
 
         List<string> args = [
             "run", "--syntax-errors", diagnostics.ToString(),
+            "--expression-storage", storage.ToString(),
             Path.Combine(caseDir, "input.txt"),
             "--deterministic",
             "--no-welcome"
@@ -209,6 +208,10 @@ public class RunCommandGoldenTests
         // no current way to test stderr in Spectre.Console?
     }
 
-    /// <summary>Each golden case directory paired with each diagnostic parse.</summary>
-    public static IEnumerable<object[]> GoldenTestCasesForEachParse => DiagnosticParses.Cross(GoldenTestCases());
+    /// <summary>Each golden case with both diagnostic parses and both expression storage modes.</summary>
+    public static IEnumerable<TheoryDataRow<string, DiagnosticParse, ExpressionStorage>> GoldenTestCasesForEachMode =>
+        from directory in GoldenTestDirs()
+        from diagnostics in DiagnosticParses.Both
+        from storage in new[] { ExpressionStorage.Spans, ExpressionStorage.Trees }
+        select new TheoryDataRow<string, DiagnosticParse, ExpressionStorage>(directory, diagnostics, storage);
 }

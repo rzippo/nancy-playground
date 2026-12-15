@@ -113,6 +113,17 @@ public class RunExitCodeTests
             ["run", script.Path, "--deterministic", "--no-welcome", "--syntax-version", "banana"]));
     }
 
+    /// <summary>An unknown name and a number outside the enum.</summary>
+    public static TheoryData<string> InvalidStorageValues => new() { "unknown", "42" };
+
+    [Theory]
+    [MemberData(nameof(InvalidStorageValues))]
+    public void InvalidExpressionStorageFails(string storage)
+    {
+        using var script = TemporaryScript.Create(CleanProgram);
+        Assert.NotEqual(0, Run(["run", script.Path, "--expression-storage", storage]));
+    }
+
     private static int RunScript(string program, string onError, DiagnosticParse? syntaxErrors = null)
     {
         using var script = TemporaryScript.Create(program);
